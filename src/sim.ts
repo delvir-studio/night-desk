@@ -24,7 +24,7 @@ ws.on('message', (d) => {
 });
 ws.on('close', async () => { await app?.close(); process.exit(0); });
 ws.on('open', () => {
-  ws.send(JSON.stringify({ type: 'setup', callSid: 'CAsimulated000000000000000000000000', from: '+10000000000', customParameters: names }));
+  ws.send(JSON.stringify({ type: 'setup', callSid: 'CAsimulated000000000000000000000000', from: 'sim-caller', customParameters: names }));
   console.log('Commands: text = speak | /int = interrupt the last reply | /dtmf 1-3 | /quit');
 });
 

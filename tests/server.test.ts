@@ -6,8 +6,8 @@ import { computeTwilioSignature, makeSessionToken, validateTwilioSignature, veri
 const TOKEN = 'test-token';
 const PUB = 'https://night.example.test';
 const SID = 'CA' + 'a'.repeat(32);
-const body = `CallSid=${SID}&From=%2B15550001111`;
-const params = { CallSid: SID, From: '+15550001111' };
+const body = `CallSid=${SID}&From=caller-one`;
+const params = { CallSid: SID, From: 'caller-one' };
 let app: ReturnType<typeof buildServer> | undefined;
 afterEach(async () => { await app?.close(); app = undefined; });
 
