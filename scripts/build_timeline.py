@@ -30,7 +30,7 @@ for t, d in ev:
     if d["msg"] == "reply_start": start[d["voice"]] = r
     elif d["msg"] == "reply_done" and "text" in d:
         tl.append({"t": start.pop(d["voice"], r), "who": names.get(d["voice"], d["voice"]), "text": d["text"], "aborted": d["aborted"]})
-    elif d["msg"] in ("suspect_switch", "interrupt_reaction"):
+    elif d["msg"] in ("suspect_switch", "interrupt_reaction", "clue_slip"):
         tl.append({"t": r, "who": "event", "event": d["msg"], **{k: v for k, v in d.items() if k not in ("msg", "call")}})
 for i, (k, v) in enumerate(steps): pass
 tl.sort(key=lambda x: x["t"])

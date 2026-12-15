@@ -7,7 +7,7 @@ from xml.sax.saxutils import escape
 
 NUMBER = os.environ.get("NIGHT_DESK_NUMBER", "+18482174529")
 VOICE = "Polly.Joanna-Neural"
-# (kind, value): say text | pause seconds | digit
+# (kind, value): say text | pause seconds | digit | wait (Gather speech as a turn-end detector: returns after the other side finishes speaking; value = max seconds to wait for it to start)
 STEPS = json.load(open(os.environ["STEPS_FILE"])) if os.environ.get("STEPS_FILE") else [
     ["pause", 9], ["digit", "1"], ["pause", 6], ["say", "Where were you at eleven forty last night?"], ["pause", 9],
     ["say", "Let me talk to Rufus Baptiste."], ["pause", 5], ["say", "Rufus, did anyone owe you money?"], ["pause", 8],
@@ -23,6 +23,7 @@ def twiml():
     for k, v in STEPS:
         if k == "say": out.append(f'<Say voice="{VOICE}">{escape(v)}</Say>')
         elif k == "pause": out.append(f'<Pause length="{max(1, round(float(v)))}"/>')
+        elif k == "wait": out.append(f'<Gather input="speech" speechTimeout="{os.environ.get('SPEECH_TIMEOUT', '2')}" timeout="{int(v)}" actionOnEmptyResult="false"/>')
         elif k == "digit": out.append(f'<Play digits="ww{v}"/>')
     return "<Response>" + "".join(out) + "</Response>"
 
