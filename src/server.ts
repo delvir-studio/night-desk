@@ -80,7 +80,7 @@ export function buildServer(cfg: ServerConfig): FastifyInstance {
     recent.push(now); hits.set(who, recent);
     const base = (cfg.publicUrl || `http://${req.headers.host}`).replace(/^http/, 'ws');
     const token = makeSessionToken(secret, callSid);
-    return reply.type('text/xml').send(buildTwiml(`${base}/relay`, token, voices.narrator ?? { ttsProvider: 'Google', voice: 'en-US-Neural2-A', ttsLanguage: 'en-US' }, cfg.record === true));
+    return reply.type('text/xml').send(buildTwiml(`${base}/relay`, token, voices.narrator ?? { ttsProvider: 'Google', voice: 'en-US-Chirp3-HD-Orus', ttsLanguage: 'en-US' }, cfg.record === true));
   });
 
   const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_MESSAGE_BYTES });
