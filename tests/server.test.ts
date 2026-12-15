@@ -72,7 +72,7 @@ describe('websocket call', () => {
     ws.send(JSON.stringify({ type: 'prompt', voicePrompt: 'I accuse Odette Marsh', last: true }));
     await waitLast(4);
     const voices = msgs.filter((m) => m.type === 'language').map((m) => m.voice);
-    expect(voices).toEqual(['en-US-Journey-D', 'en-US-Journey-F', 'en-US-Journey-D']);
+    expect(voices).toEqual(['en-US-Neural2-A', 'en-US-Journey-F', 'en-US-Neural2-A']);
     const text = msgs.filter((m) => m.type === 'text').map((m) => m.token).join('');
     expect(text).toContain('Say a name, or press one, two or three');
     expect(text).toContain('Let me finish');

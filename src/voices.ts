@@ -3,7 +3,7 @@ export type VoiceMap = Record<string, Voice>;
 
 /** Defaults are Google en-US voices; override the whole map with VOICES_JSON. Verify names on the live account. */
 export const DEFAULT_VOICES: VoiceMap = {
-  narrator: { ttsProvider: 'Google', voice: 'en-US-Journey-D', ttsLanguage: 'en-US' },
+  narrator: { ttsProvider: 'Google', voice: 'en-US-Neural2-A', ttsLanguage: 'en-US' },
   ines: { ttsProvider: 'Google', voice: 'en-US-Journey-F', ttsLanguage: 'en-US' },
   rufus: { ttsProvider: 'Google', voice: 'en-US-Journey-O', ttsLanguage: 'en-US' },
   odette: { ttsProvider: 'Google', voice: 'en-US-Neural2-C', ttsLanguage: 'en-US' },
