@@ -8,8 +8,8 @@ Evidence: docs/QA.md. 73/73 tests, 0 npm audit findings, gitleaks clean on 23 co
 1. Listen to the six new suspect voices (two new cases). Nobody has heard them on a real call; the voice map is verified in tests only. Call +1 848-217-4529 with CASE_ID set, or use a day each case comes up.
 2. Public repo: move from the current GitHub account to a Delvir GitHub org, then make it public with the MIT LICENSE (required by the rules). Confirm the repo has no personal handle before the move (grep is clean today).
 3. YouTube: create the Delvir-branded channel; upload the under-3-minute video (DEMO_SCRIPT.md is ready).
-4. Twilio $25 promo form (DOB, ID, ToS, Account SID) by 01-22 12:00 PT; already tracked as [twilio:account].
-5. Decision: README and DEVPOST name the model. Fine for the hackathon write-up; no user-facing surface (the phone line itself) says it. Confirm you want it in the public repo README.
+4. Twilio $25 credit form: DONE 2026-12-14 (submitted; watch team@delvir.co for the Devpost credits email).
+5. Model named in README and DEVPOST: decided (hackathon write-up exception, owner 2026-12-14); the phone line itself never says it.
 
 ## Known limits, no action needed unless you want them
 - ufw is inactive on the droplet; only 22/80/443 listen publicly and node is bound to loopback. A DigitalOcean cloud firewall would add a second layer (cost-free).
