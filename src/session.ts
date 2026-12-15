@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import {
   accuse, applyInterrupt, interruptReaction, truncateAssistantTurn, buildSystemParts, createGame, findSuspect, greeting, planTurn, recap,
-  routeUtterance, suspectByDigit, switchTo, type CaseFile, type Game, type TurnPlan,
+  routeUtterance, slipClue, statesClue, suspectByDigit, switchTo, type CaseFile, type Game, type TurnPlan,
 } from './engine.js';
 import type { ChatMessage, LlmAdapter } from './llm.js';
 import { filterSpeech } from './speech_filter.js';
@@ -135,9 +135,20 @@ export class CallSession {
     if (plan.clueId) this.d.log?.('clue_slip', { call: this.callRef, suspect: suspect.id, clue: plan.clueId });
     const hist = (this.history[suspect.id] ??= []);
     hist.push({ role: 'user', content: text });
-    const reply = await this.speak(suspect.voice, (sig) => filterSpeech(this.stream(hist, plan, sig), [suspect.name]));
+    const clue = slipClue(g, plan);
+    const reply = await this.speak(suspect.voice, (sig) => this.guardSlip(filterSpeech(this.stream(hist, plan, sig), [suspect.name]), clue, sig));
     if (reply) hist.push({ role: 'assistant', content: reply });
     if (hist.length > 12) hist.splice(0, hist.length - 12);
+  }
+
+  /** If the reply for a slip turn never states the clue, append the clue's plain sentence. */
+  private async *guardSlip(src: AsyncIterable<string>, clue: { id: string; keywords: string[]; slipLine: string } | null, signal: AbortSignal): AsyncIterable<string> {
+    let out = '';
+    for await (const tok of src) { out += tok; yield tok; }
+    if (clue && !signal.aborted && !statesClue(out, { id: clue.id, text: '', keywords: clue.keywords, slipLine: clue.slipLine })) {
+      this.d.log?.('slip_guard', { call: this.callRef, clue: clue.id });
+      yield `${out && !/\s$/.test(out) ? ' ' : ''}${clue.slipLine}`;
+    }
   }
 
   private async enterSuspect(id: string): Promise<void> {

@@ -4,31 +4,69 @@
   "victim": "Carter Bell, host of the Midnight Mystery Hour on KRLN radio",
   "setting": "A hot August night in 1948. Station KRLN went silent at 11:58 during the live broadcast. Carter Bell was found in Studio B, a live wire wound through his microphone stand.",
   "culprit": "theo",
-  "narratorIntro": "Night Desk. Carter Bell, radio host, died on air and the station went silent. Three suspects. Say a name, or press one, two or three.",
-  "narratorBriefing": "1948. Carter Bell, radio host, electrocuted at his microphone, the broadcast cut dead. Vivian the announcer, Theo the engineer, Dolores the sponsor's agent. One of them did it.",
+  "narratorIntro": "Night Desk. Carter Bell, a radio host, died on air. Three suspects. Say a name, or press one, two or three.",
+  "narratorBriefing": "1948. Carter Bell, a radio host, was shocked to death at his microphone. The show went silent. Your suspects are Vivian the announcer, Theo the engineer, and Dolores the sponsor's agent. One of them did it.",
   "narratorHelp": "Say a name, or press one, two or three. To finish, say I accuse, and a name.",
-  "verdictWin": "Theo Marchetti. Solder burns on his fingers, a coil of cloth cable carried into the studio, and a threat to expose his bootleg discs. He rigged the microphone stand to silence Bell before midnight. Good work, detective. Case closed.",
-  "verdictLose": "Wrong chair, detective. {name} walks out into the heat, and the real killer, Theo Marchetti the engineer, goes back to the board and keeps pressing his bootleg discs. The case goes cold. Call back tomorrow night and try again.",
+  "verdictWin": "Theo Marchetti. He had burns on his fingers from soldering. He carried a coil of cloth cable into the studio. Bell had threatened to tell on his secret illegal records. Theo rigged the microphone to silence Bell. Good work, detective. Case closed.",
+  "verdictLose": "Wrong person, detective. {name} walks out into the heat. The real killer, Theo Marchetti the engineer, goes back to the board and keeps making his illegal records. The case goes cold. Call back tomorrow night and try again.",
   "clues": [
     {
       "id": "silence",
-      "text": "The broadcast went dead at 11:58 because the circuit was shorted on purpose."
+      "text": "The show went dead at 11:58 because someone shorted the circuit on purpose.",
+      "keywords": [
+        "dead",
+        "short",
+        "on purpose",
+        "midnight",
+        "11:58"
+      ],
+      "slipLine": "The show went dead at two minutes to midnight. Someone shorted the wires on purpose."
     },
     {
       "id": "cable",
-      "text": "The wire on the microphone stand is cloth-braided spare stock kept only in the engineering closet."
+      "text": "The wire on the microphone stand is old cloth cable that only the engineering closet has.",
+      "keywords": [
+        "cloth",
+        "closet",
+        "wire",
+        "cable"
+      ],
+      "slipLine": "That wire on the stand is old cloth cable. Only the engineering closet has it."
     },
     {
       "id": "coil",
-      "text": "Vivian saw Theo carry a coil of cloth cable into Studio B at 11:40."
+      "text": "Vivian saw Theo carry a coil of cloth cable into Studio B at 11:40.",
+      "keywords": [
+        "theo",
+        "coil",
+        "cable",
+        "studio b",
+        "twenty to twelve"
+      ],
+      "slipLine": "I saw Theo carry a coil of cloth cable into Studio B at twenty to twelve."
     },
     {
       "id": "threat",
-      "text": "At 11:15 Bell told Dolores he would name the man in the engineering closet on air."
+      "text": "At 11:15 Bell told Dolores he would name the man in the engineering closet on the air.",
+      "keywords": [
+        "name",
+        "closet",
+        "on the air",
+        "on air",
+        "quarter past eleven"
+      ],
+      "slipLine": "At quarter past eleven, Bell told me he would name the man in the engineering closet on the air."
     },
     {
       "id": "solder",
-      "text": "Theo has fresh solder burns on his fingertips."
+      "text": "Theo has fresh solder burns on his fingertips.",
+      "keywords": [
+        "solder",
+        "burn",
+        "fingertip",
+        "finger"
+      ],
+      "slipLine": "Yes, I have fresh solder burns on my fingertips."
     }
   ],
   "suspects": [

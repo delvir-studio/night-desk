@@ -4,31 +4,66 @@
   "victim": "Warren Pike, night editor of the Los Angeles Morning Standard",
   "setting": "A foggy March night in 1947. The Morning Standard is a minute from the final edition. Warren Pike was found at the foot of the pressroom stairs at one o'clock, his front-page exposé missing from the press.",
   "culprit": "gus",
-  "narratorIntro": "Night Desk. Warren Pike, newspaper editor, lies dead below the pressroom stairs. Three suspects. Say a name, or press one, two or three.",
-  "narratorBriefing": "1947. Warren Pike, editor, dead below the pressroom stairs, his exposé pulled from the press. Gus the pressman, Lorna the crime reporter, Mabel the proofreader. One of them did it.",
+  "narratorIntro": "Night Desk. Warren Pike, the editor, is dead below the stairs. Three suspects. Say a name, or press one, two or three.",
+  "narratorBriefing": "1947. Warren Pike, a newspaper editor, was found dead below the pressroom stairs. His big story was pulled from the press. Your suspects are Gus the pressman, Lorna the crime reporter, and Mabel the proofreader. One of them did it.",
   "narratorHelp": "Say a name, or press one, two or three. To finish, say I accuse, and a name.",
-  "verdictWin": "Gus Dellacroix. Press oil on the dead man's collar, an envelope from a man in a camel coat, and the only key to the plate vault. Gus smashed the exposé plate for a councilman's cash and pushed Pike down the stairs when he found out. Good work, detective. Case closed.",
-  "verdictLose": "Wrong chair, detective. {name} walks out into the fog, and the real killer, Gus Dellacroix the pressman, runs the next edition with a blank front page. The case goes cold. Call back tomorrow night and try again.",
+  "verdictWin": "Gus Dellacroix. He had press oil on his sleeve and on the dead man's collar. A man in a camel coat gave him an envelope of cash. He had the only key to the plate vault. Gus smashed the story's plate for a councilman's money, then pushed Pike down the stairs. Good work, detective. Case closed.",
+  "verdictLose": "Wrong person, detective. {name} walks out into the fog. The real killer, Gus Dellacroix the pressman, runs the next paper with a blank front page. The case goes cold. Call back tomorrow night and try again.",
   "clues": [
     {
       "id": "stairs",
-      "text": "Pike was struck from behind at the top of the stairs, then fell."
+      "text": "Pike was hit from behind at the top of the stairs, then fell.",
+      "keywords": [
+        "fall",
+        "fell",
+        "stairs",
+        "heard"
+      ],
+      "slipLine": "I heard Pike fall down the stairs. It was a heavy fall, and then nothing."
     },
     {
       "id": "plate",
-      "text": "The exposé plate was smashed at 1:30 and a blank one set on the press."
+      "text": "The story's plate was smashed at 1:30 and a blank one was put on the press.",
+      "keywords": [
+        "plate",
+        "smash",
+        "blank",
+        "half past one"
+      ],
+      "slipLine": "The plate for the front page was smashed at half past one. Someone put a blank one on the press."
     },
     {
       "id": "vault",
-      "text": "Only the pressman and the night editor held keys to the plate vault."
+      "text": "Only the pressman and the night editor had keys to the plate vault.",
+      "keywords": [
+        "key",
+        "vault",
+        "night editor",
+        "pressman"
+      ],
+      "slipLine": "Only two people had keys to the plate vault, the pressman and the night editor."
     },
     {
       "id": "envelope",
-      "text": "Lorna saw Gus take a fat envelope from a man in a camel coat at the loading dock at midnight."
+      "text": "Lorna saw Gus take a fat envelope from a man in a camel coat at the loading dock at midnight.",
+      "keywords": [
+        "envelope",
+        "camel",
+        "dock",
+        "gus"
+      ],
+      "slipLine": "I saw Gus take a fat envelope from a man in a camel coat at the loading dock at midnight."
     },
     {
       "id": "oil",
-      "text": "Fresh press oil is on Pike's collar and on the stair rail, and Gus has it on his sleeve."
+      "text": "Fresh press oil is on Pike's collar and on the stair rail, and Gus has it on his sleeve.",
+      "keywords": [
+        "oil",
+        "sleeve",
+        "collar",
+        "rail"
+      ],
+      "slipLine": "Fresh press oil is on Pike's collar and on the stair rail. And yes, it is on my sleeve too."
     }
   ],
   "suspects": [
@@ -152,7 +187,8 @@
             "fall",
             "fell",
             "heard",
-            "scream"
+            "scream",
+            "hear"
           ],
           "clue": "stairs"
         }

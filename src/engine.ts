@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 
 export interface InterruptReaction { composure: number; trust: number; style: 'flustered' | 'cold' | 'angry' }
 export const DEFAULT_INTERRUPT: InterruptReaction = { composure: -15, trust: 0, style: 'flustered' };
-export interface Clue { id: string; text: string }
+export interface Clue { id: string; text: string; keywords: string[]; slipLine: string }
 export interface SuspectDef {
   id: string; name: string; aliases: string[]; voice: string; personality: string; alibi: string;
   secret: string; tells: string[];
@@ -21,6 +21,7 @@ export function validateCase(c: CaseFile): CaseFile {
   if (!c || !Array.isArray(c.suspects) || c.suspects.length !== 3) throw new Error('case needs exactly 3 suspects');
   if (!c.suspects.some((s) => s.id === c.culprit)) throw new Error('culprit is not a suspect');
   const ids = new Set(c.clues.map((x) => x.id));
+  for (const x of c.clues) if (!x.keywords?.length || !x.slipLine?.trim()) throw new Error(`clue ${x.id} needs keywords and slipLine`);
   for (const s of c.suspects) {
     if (!ids.has(s.crack.reveals)) throw new Error(`unknown clue ${s.crack.reveals}`);
     for (const f of s.freeClues) if (!ids.has(f.clue)) throw new Error(`unknown clue ${f.clue}`);
@@ -192,6 +193,20 @@ const STYLE_NOTE: Record<InterruptReaction['style'], string> = {
 const interruptNote = (p: TurnPlan): string =>
   `The detective just cut you off${p.cutOff ? ` after you said "${p.cutOff.slice(0, 160)}"` : ''}. React to being interrupted in one clause first, in your own words, spoken aloud (never describe the reaction). ${STYLE_NOTE[p.interruptStyle ?? 'flustered']}`;
 
+export function slipClue(g: Game, plan: TurnPlan): Clue | null {
+  return plan.clueId ? g.kase.clues.find((c) => c.id === plan.clueId) ?? null : null;
+}
+
+/** True when the reply plainly states the clue: at least two of its key words (one if it has only one). */
+export function statesClue(reply: string, clue: Clue): boolean {
+  const t = norm(reply);
+  const hits = clue.keywords.filter((k) => t.includes(norm(k))).length;
+  return hits >= Math.min(2, clue.keywords.length);
+}
+
+const slipNote = (c: Clue): string =>
+  `THIS TURN YOU LET A FACT SLIP BY ACCIDENT. The fact: "${c.text}" In ONE plain sentence, state that fact clearly, as if it just popped out of your mouth (for example: "${c.slipLine}"). Say it in your own voice. Never deny it, dodge it, or say you did not hear or see it. This overrides the rule about secrets.`;
+
 export function buildSystemParts(g: Game, plan: TurnPlan): { stable: string; turn: string } {
   const s = g.kase.suspects.find((x) => x.id === plan.suspectId)!;
   return {
@@ -200,9 +215,10 @@ export function buildSystemParts(g: Game, plan: TurnPlan): { stable: string; tur
       `Case: ${g.kase.setting} Victim: ${g.kase.victim}.`,
       `Alibi: ${s.alibi} Secret (never volunteer unless mood is cracked): ${s.secret} Tells: ${s.tells.join('; ')}.`,
       'Your reply is spoken words only, said aloud on a phone line: no actions, narration, asterisks, brackets or third-person descriptions of yourself, no markdown, no lists. Never write things like "*she sighs*".',
+      'Use simple everyday words and short sentences, about a 10th-grade reading level. Stay in 1940s character, but no hard or fancy words.',
       'Keep it snappy: 1 to 3 short sentences, 25 to 40 words at most. Never go past 40 words.',
     ].join('\n'),
-    turn: `Mood now: ${plan.mood}, composure ${plan.composure}/100, trust in the detective ${plan.trust}/100.${plan.interrupted ? ` ${interruptNote(plan)}` : ''}`,
+    turn: `Mood now: ${plan.mood}, composure ${plan.composure}/100, trust in the detective ${plan.trust}/100.${plan.interrupted ? ` ${interruptNote(plan)}` : ''}${slipClue(g, plan) ? ` ${slipNote(slipClue(g, plan)!)}` : ''}`,
   };
 }
 

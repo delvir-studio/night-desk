@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { buildSystemParts, createGame, loadCase, planTurn, switchTo, applyInterrupt, truncateAssistantTurn, validateCase, type CaseFile } from '../src/engine.js';
+import { statesClue, buildSystemParts, createGame, loadCase, planTurn, switchTo, applyInterrupt, truncateAssistantTurn, validateCase, type CaseFile } from '../src/engine.js';
 import { caseFileForDate, dayIndex, listCaseFiles, loadTodaysCase } from '../src/cases.js';
 import { CallSession } from '../src/session.js';
 import { MockAdapter } from '../src/llm.js';
@@ -101,3 +101,27 @@ describe.each(files())('case %s', (f) => {
 });
 
 function files() { return listCaseFiles(); }
+
+describe('slip guarantee', () => {
+  it('per-turn note carries the exact clue fact and forbids denial; stable prompt asks for plain words', () => {
+    const kase = loadCase('halcyon-room.json');
+    const g = createGame(kase); switchTo(g, 'ines');
+    const plan = planTurn(g, 'Did you hear Desmond yelling about the books?');
+    expect(plan.clueId).toBe('argument');
+    const p = buildSystemParts(g, plan);
+    expect(p.turn).toContain(kase.clues.find((c) => c.id === 'argument')!.text);
+    expect(p.turn).toMatch(/ONE plain sentence/);
+    expect(p.turn).toMatch(/Never deny/);
+    expect(p.stable).not.toContain('ONE plain sentence');
+    expect(p.stable).toMatch(/10th-grade/);
+    expect(buildSystemParts(g, planTurn(g, 'hello')).turn).not.toContain('ONE plain sentence');
+  });
+  it('every clue in every case has keywords and a slipLine that passes its own check', () => {
+    for (const f of files()) {
+      const raw = JSON.parse(readFileSync(new URL(`../cases/${f}`, import.meta.url), 'utf8')) as CaseFile;
+      for (const c of raw.clues) { expect(c.keywords.length).toBeGreaterThan(1); expect(statesClue(c.slipLine, c)).toBe(true); }
+    }
+    const c = loadCase('halcyon-room.json').clues.find((x) => x.id === 'argument')!;
+    expect(statesClue("I didn't hear any argument, darling.", c)).toBe(false);
+  });
+});

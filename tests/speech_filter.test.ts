@@ -62,4 +62,28 @@ describe('session: filter + clue_slip', () => {
     expect(Object.keys(slip[0]!.ctx!).sort()).toEqual(['call', 'clue', 'suspect']);
   });
 });
+
+describe('session: slip guard', () => {
+  async function run(reply: string) {
+    const sent: { type: string; token?: string }[] = [];
+    const logs: string[] = [];
+    const llm: LlmAdapter = { async *generate() { yield reply; } };
+    const kase = loadCase('halcyon-room.json');
+    const s = new CallSession({ send: (m) => sent.push(m as never), close: () => {}, llm, kase, voices: DEFAULT_VOICES, dev: true, log: (m) => logs.push(m) });
+    await s.onMessage(JSON.stringify({ type: 'setup', callSid: 'CA2', customParameters: {} }));
+    await s.onMessage(JSON.stringify({ type: 'dtmf', digit: '1' }));
+    await s.onMessage(JSON.stringify({ type: 'prompt', voicePrompt: 'Did you hear Desmond yelling about the books?', lang: 'en-US', last: true }));
+    return { text: sent.filter((m) => m.type === 'text').map((m) => m.token).join(''), logs };
+  }
+  it('appends the slipLine when the reply denies the clue', async () => {
+    const r = await run("I didn't hear any argument, darling.");
+    expect(r.text).toContain('I heard Desmond yelling about the books');
+    expect(r.logs).toContain('slip_guard');
+  });
+  it('leaves a reply that states the clue alone', async () => {
+    const r = await run('I heard him yelling about the books near twenty to twelve.');
+    expect(r.text).not.toContain('Desmond yelling');
+    expect(r.logs).not.toContain('slip_guard');
+  });
+});
 void MockAdapter;

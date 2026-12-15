@@ -4,31 +4,66 @@
   "victim": "Desmond Vael, owner of the Halcyon Room supper club",
   "setting": "A rainy November night in 1946. The Halcyon Room is closing. Desmond Vael was found slumped at his desk in the locked upstairs office at a quarter past midnight, a glass of rye beside him laced with sleeping powder.",
   "culprit": "odette",
-  "narratorIntro": "Night Desk. Desmond Vael is dead, and his rye was dosed. Three suspects. Say a name, or press one, two or three.",
-  "narratorBriefing": "1946. Desmond Vael, dead in his locked office, sleeping powder in his rye. Ines the singer, Rufus the bandleader, Odette the bookkeeper. One of them did it.",
+  "narratorIntro": "Night Desk. Desmond Vael is dead. Someone drugged his drink. Three suspects. Say a name, or press one, two or three.",
+  "narratorBriefing": "1946. Desmond Vael is dead in his locked office. Someone put sleeping powder in his drink. Your suspects are Ines the singer, Rufus the bandleader, and Odette the bookkeeper. One of them did it.",
   "narratorHelp": "Say a name, or press one, two or three. To finish, say I accuse, and a name.",
-  "verdictWin": "Odette Marsh. The ledger pages, the ink on her cuff, the key she swore she never touched. She cut Vael's rye with sleeping powder to buy an hour to burn the books he had found out about. The police are on their way up the back stairs. Good work, detective. Case closed.",
-  "verdictLose": "Wrong chair, detective. {name} walks out into the rain, and the real killer, Odette Marsh the bookkeeper, slips away with the burned ledger. The case goes cold. Call back tomorrow night and try again.",
+  "verdictWin": "Odette Marsh. Her cuff had ink and ash on it. She had a key to the office. She put sleeping powder in Vael's drink so she could burn the books he had found out about. The police are coming. Good work, detective. Case closed.",
+  "verdictLose": "Wrong person, detective. {name} walks out into the rain. The real killer, Odette Marsh the bookkeeper, gets away with the burned books. The case goes cold. Call back tomorrow night and try again.",
   "clues": [
     {
       "id": "rye",
-      "text": "The rye was dosed with sleeping powder inside the office, so the poisoner had a key."
+      "text": "The sleeping powder went into the drink inside the office, so the killer had a key.",
+      "keywords": [
+        "powder",
+        "drink",
+        "rye",
+        "office",
+        "key"
+      ],
+      "slipLine": "Someone put the powder in his drink in that office. You would need a key to do that."
     },
     {
       "id": "argument",
-      "text": "Vael was shouting about 'the books' at 11:40."
+      "text": "Vael was shouting about 'the books' at 11:40.",
+      "keywords": [
+        "yell",
+        "shout",
+        "books",
+        "twenty to twelve",
+        "11:40"
+      ],
+      "slipLine": "I heard Desmond yelling about the books, around twenty to twelve."
     },
     {
       "id": "keys",
-      "text": "Only Rufus and the bookkeeper held office keys."
+      "text": "Only Rufus and the bookkeeper had keys to the office.",
+      "keywords": [
+        "two keys",
+        "keys",
+        "bookkeeper"
+      ],
+      "slipLine": "Only two people had keys to that office. Me and the bookkeeper."
     },
     {
       "id": "satchel",
-      "text": "Ines saw Odette leave the office at 11:50 carrying a satchel."
+      "text": "Ines saw Odette leave the office at 11:50 carrying a satchel.",
+      "keywords": [
+        "satchel",
+        "odette",
+        "office"
+      ],
+      "slipLine": "I saw Odette leave his office with a satchel at ten to twelve."
     },
     {
       "id": "ink",
-      "text": "Odette's cuff carries fresh blue-black ink and ash, and she was in the office after 11:30."
+      "text": "Odette's cuff has fresh ink and ash on it, and she was in the office after 11:30.",
+      "keywords": [
+        "ink",
+        "ash",
+        "cuff",
+        "half past eleven"
+      ],
+      "slipLine": "Yes, there is ink and ash on my cuff. I was in his office after half past eleven."
     }
   ],
   "suspects": [
@@ -67,7 +102,11 @@
             "argument",
             "shout",
             "heard",
-            "fight"
+            "fight",
+            "hear",
+            "yell",
+            "yelling",
+            "books"
           ],
           "clue": "argument"
         }
