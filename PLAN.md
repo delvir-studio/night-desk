@@ -20,5 +20,15 @@ Source: twilio.devpost.com/rules, read in Chrome 2026-12-14.
 4. AI model: needs an API (free tier or paid).
 5. Hosting: existing droplet, no new spend.
 
-## Concepts
-See the chat summary of 2026-12-14; the chosen one is recorded here once picked.
+## Decision (owner, 2026-12-14)
+- Concept A, Night Desk, Track 2. A 1940s detective agency line: the caller questions 3 suspects, each with a distinct voice and swapped mid-call; suspects react to interruptions, tone and timing; one case a day.
+- Twilio upgrade with a card on file: approved. $25 credit form needs DOB, ID check, ToS tick and Account SID, so the owner fills it (NEEDS-YOU [twilio:account]).
+- Open: AI model provider (free tier vs paid). GitHub org + YouTube channel are owner steps ([twilio:public-surfaces]).
+
+## Build order
+1. Local WebSocket server speaking the Conversation Relay protocol + a text simulator, so we can build before the account exists.
+2. Case engine: case file (victim, 3 suspects, secrets, tells), per-suspect state (composure, trust), and the interruption mechanic (`interrupt` events change composure).
+3. Voices: per-suspect TTS voice switched mid-call; narrator between scenes.
+4. Deploy on the droplet behind HTTPS/WSS; wire the Twilio number.
+5. Daily case rotation, call-back memory by caller number (hashed), SMS case recap.
+6. Tests, QA walk, architecture diagram, video under 3 min, Devpost write-up.
