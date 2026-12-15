@@ -56,7 +56,9 @@ const has = (text: string, words: string[]) => words.some((w) => new RegExp(`\\b
 export function findSuspect(g: Game, text: string): SuspectDef | null {
   const t = norm(text);
   for (const s of g.kase.suspects) if (has(t, [...s.aliases, s.name.toLowerCase()])) return s;
-  return null;
+  const ord = /\b(first|1st|one)\b.*\b(suspect|one)\b|\b(first) (suspect|one)\b/.test(t) ? 0
+    : /\b(second|2nd|two)\b.*\bsuspect\b/.test(t) ? 1 : /\b(third|3rd|three)\b.*\bsuspect\b/.test(t) ? 2 : -1;
+  return ord >= 0 ? g.kase.suspects[ord] ?? null : null;
 }
 
 export function suspectByDigit(g: Game, digit: string): SuspectDef | null {
