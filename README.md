@@ -14,7 +14,7 @@ Simulator commands: plain text speaks, `/int` interrupts the last reply, `/dtmf 
 
 ## Run the server
 ```
-export TWILIO_AUTH_TOKEN=...     # required unless NODE_ENV=development
+export TWILIO_AUTH_TOKEN=...     # unset: /voice answers 503, /relay refuses (unless NODE_ENV=development)
 export PUBLIC_URL=https://your.host   # public https origin Twilio calls
 export HASH_SALT=...             # optional, salts caller hashes for rate limiting
 npm run build && npm start       # PORT defaults to 8080

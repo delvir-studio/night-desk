@@ -22,7 +22,7 @@ export function configFromEnv(env = process.env): ServerConfig {
   if (selectProvider(env) === 'anthropic') cfg.llm = new AnthropicAdapter({ apiKey: env.ANTHROPIC_API_KEY });
   const capMin = Number(env.DAILY_MINUTE_CAP ?? 60);
   cfg.cap = new MinuteCap(Number.isFinite(capMin) && capMin >= 0 ? capMin : 60, join(env.DATA_DIR ?? 'data', 'minutes.json'));
-  if (!dev && (!cfg.authToken || !cfg.publicUrl)) throw new Error('TWILIO_AUTH_TOKEN and PUBLIC_URL are required unless NODE_ENV=development');
+  if (!dev && !cfg.publicUrl) throw new Error('PUBLIC_URL is required unless NODE_ENV=development');
   return cfg;
 }
 
@@ -54,6 +54,7 @@ export function buildServer(cfg: ServerConfig): FastifyInstance {
 
   app.post('/voice', async (req, reply) => {
     const params = (req.body ?? {}) as Record<string, string>;
+    if (!cfg.dev && !cfg.authToken) { log('voice_unconfigured'); return reply.code(503).send('service unavailable'); }
     if (!cfg.dev) {
       const url = cfg.publicUrl + req.url;
       if (!cfg.authToken || !validateTwilioSignature(cfg.authToken, url, params, req.headers['x-twilio-signature'] as string | undefined)) {
@@ -79,7 +80,7 @@ export function buildServer(cfg: ServerConfig): FastifyInstance {
 
   const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_MESSAGE_BYTES });
   app.server.on('upgrade', (req, socket, head) => {
-    if (!req.url?.startsWith('/relay')) { socket.destroy(); return; }
+    if (!req.url?.startsWith('/relay') || (!cfg.dev && !cfg.authToken)) { socket.destroy(); return; }
     wss.handleUpgrade(req, socket, head, (ws) => {
       const startedAt = Date.now();
       ws.on('close', () => cap.addSeconds((Date.now() - startedAt) / 1000));
