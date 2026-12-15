@@ -1,0 +1,29 @@
+{
+  "name": "night-desk",
+  "version": "0.1.0",
+  "description": "Night Desk: a 1940s detective-agency phone mystery over Twilio Conversation Relay.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/src/index.js",
+    "dev": "NODE_ENV=development tsx src/index.ts",
+    "sim": "NODE_ENV=development tsx src/sim.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "fastify": "^5.12.9",
+    "ws": "^8.23.2"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/ws": "^8.18.2",
+    "tsx": "^4.23.16",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}
