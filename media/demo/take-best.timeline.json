@@ -1,87 +1,87 @@
 {
- "take": "3",
+ "take": "best",
  "t0": "ws_open (call audio start)",
  "timeline": [
   {
    "t": 0.01,
    "who": "Narrator",
-   "text": "Night Desk. Desmond Vael is dead, and his rye was dosed. Three suspects. Say a name, or press one, two or three.",
+   "text": "Night Desk. Desmond Vael is dead. Someone drugged his drink. Three suspects. Say a name, or press one, two or three.",
    "aborted": false
   },
   {
-   "t": 14.81,
+   "t": 14.36,
    "who": "event",
    "event": "suspect_switch",
    "to": "ines"
   },
   {
-   "t": 14.81,
+   "t": 14.37,
    "who": "Ines Calloway",
    "text": "Well, well. A detective with a voice like gravel. Ask your questions, darling, but make them good ones.",
    "aborted": false
   },
   {
-   "t": 25.3,
-   "end": 27.3,
+   "t": 23.6,
+   "end": 25.6,
    "who": "caller",
    "text": "Where were you at eleven forty last night?"
   },
   {
-   "t": 29.38,
+   "t": 27.94,
    "who": "Ines Calloway",
-   "text": "Onstage, darling, singing \"Blue Harbor\" to a room full of people who wanted their steaks. Ask any one of the hundred who were there.",
+   "text": "Darling, at 11:40 I was under a spotlight, singing to a room full of people. Ask any of them. Every single one.",
    "aborted": false
   },
   {
-   "t": 41.5,
-   "end": 43.2,
+   "t": 41.4,
+   "end": 43.1,
    "who": "caller",
    "text": "Let me talk to Rufus Baptiste."
   },
   {
-   "t": 44.76,
+   "t": 44.78,
    "who": "event",
    "event": "suspect_switch",
    "to": "rufus"
   },
   {
-   "t": 44.76,
+   "t": 44.78,
    "who": "Rufus Baptiste",
    "text": "Make it quick, friend. I've got a band to pay and a tuba player passed out in the coat check.",
    "aborted": false
   },
   {
-   "t": 55.41,
+   "t": 54.86,
    "who": "event",
    "event": "suspect_switch",
    "to": "ines"
   },
   {
-   "t": 55.41,
+   "t": 54.87,
    "who": "Ines Calloway",
    "text": "Well, well. A detective with a voice like gravel. Ask your questions, darling, but make them good ones.",
    "aborted": false
   },
   {
-   "t": 65.3,
-   "end": 67.9,
+   "t": 65.9,
+   "end": 68.5,
    "who": "caller",
    "text": "Tell me everything about that night, start to finish."
   },
   {
-   "t": 70.24,
+   "t": 70.85,
    "who": "Ines Calloway",
-   "text": "Start to finish? Darling, that's a lot of rye and heartbreak for one phone call. I came on at eleven, sang four numbers, and took my bows. Mostly I just kept my eyes on the crowd and off the stairs.",
+   "text": "Oh, sweetheart, start to finish is a long song. I came on at eleven, sang my numbers, and never left the stage until midnight. That's the whole show, and a hundred people watched it.",
    "aborted": false
   },
   {
-   "t": 71.5,
-   "end": 73.5,
+   "t": 72.0,
+   "end": 73.9,
    "who": "caller",
    "text": "Stop. Answer the question."
   },
   {
-   "t": 73.43,
+   "t": 73.94,
    "who": "event",
    "event": "interrupt_reaction",
    "suspect": "ines",
@@ -91,13 +91,13 @@
    "interrupts": 1
   },
   {
-   "t": 74.04,
+   "t": 74.54,
    "who": "Ines Calloway",
-   "text": "Fine, fine. I'll stop, though the whole night was a stop and a start, wasn't it? Eleven o",
+   "text": "Fine, fine. I'm sorry, I just... I was in the middle of the second number and then Odette was",
    "aborted": true
   },
   {
-   "t": 74.24,
+   "t": 74.74,
    "who": "event",
    "event": "interrupt_reaction",
    "suspect": "ines",
@@ -107,40 +107,40 @@
    "interrupts": 2
   },
   {
-   "t": 75.52,
+   "t": 75.97,
    "who": "Ines Calloway",
-   "text": "Fine, I'll be plain. I was onstage from eleven till midnight, then I changed and stayed in the dressing room with Lottie until the police came. That's all there is.",
+   "text": "Sorry, I lost my thread, I'm flustered. Fine. I sang my last number at eleven, then I went to my dressing room, and I didn't leave it till the lights went down. I didn't go near Desmond's office. Not once. You can ask",
    "aborted": false
   },
   {
-   "t": 90.1,
-   "end": 91.8,
+   "t": 97.6,
+   "end": 99.4,
    "who": "caller",
-   "text": "What was the argument about that you heard?"
+   "text": "Did you hear Desmond yelling about the books?"
   },
   {
-   "t": 93.37,
+   "t": 101.2,
    "who": "event",
    "event": "clue_slip",
    "suspect": "ines",
    "clue": "argument"
   },
   {
-   "t": 93.88,
+   "t": 101.85,
    "who": "Ines Calloway",
-   "text": "I didn't hear any argument, Detective. Desmond and I had words last month about my contract, that's all. Nobody's fighting over a dead man's club in my dressing room.",
+   "text": "Oh... I heard Desmond yelling about the books, around twenty to twelve. I don't know what it was about, honey. He was always yelling about something.",
    "aborted": false
   },
   {
-   "t": 105.8,
-   "end": 107.1,
+   "t": 116.5,
+   "end": 117.8,
    "who": "caller",
    "text": "I accuse Odette Marsh."
   },
   {
-   "t": 108.65,
+   "t": 119.42,
    "who": "Narrator",
-   "text": "Odette Marsh. The ledger pages, the ink on her cuff, the key she swore she never touched. She cut Vael's rye with sleeping powder to buy an hour to burn the books he had found out about. The police are on their way up the back stairs. Good work, detective. Case closed.",
+   "text": "Odette Marsh. Her cuff had ink and ash on it. She had a key to the office. She put sleeping powder in Vael's drink so she could burn the books he had found out about. The police are coming. Good work, detective. Case closed.",
    "aborted": false
   }
  ]

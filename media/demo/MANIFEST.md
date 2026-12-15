@@ -1,6 +1,6 @@
 # Demo take manifest
 
-Best take: take-best (3rd take of the post-fix run; call 112 s, audio 110.2 s, case halcyon-room, caller Polly.Joanna-Neural, dual-channel: ch0 = Night Desk, ch1 = caller).
+Best take: take-best (take a of the slip-fix run, 121 s; previous take kept as take-prev.wav/.timeline.json. Clear slip: Ines says at ~101.9 s "I heard Desmond yelling about the books, around twenty to twelve." after the caller asks "Did you hear Desmond yelling about the books?". Older notes follow:  call 112 s, audio 110.2 s, case halcyon-room, caller Polly.Joanna-Neural, dual-channel: ch0 = Night Desk, ch1 = caller).
 
 - take-best.wav (git-ignored, local only): dual-channel recording. Twilio copies deleted after download (read back 404).
 - take-best.timeline.json: caller lines + suspect replies and engine events (from the journal), seconds from ws_open.
