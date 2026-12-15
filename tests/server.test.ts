@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
-import { buildServer } from '../src/server.js';
+import { buildServer, configFromEnv } from '../src/server.js';
 import { loadCase } from '../src/engine.js';
 import { computeTwilioSignature, makeSessionToken, validateTwilioSignature, verifySessionToken } from '../src/signature.js';
 
@@ -40,6 +40,17 @@ describe('POST /voice', () => {
     expect(ok.statusCode).toBe(200);
     expect(ok.body).toContain('<ConversationRelay url="wss://night.example.test/relay"');
     expect(ok.body).toContain('<Parameter name="token"');
+  });
+  it('adds a dual-channel recording only when record is on', async () => {
+    const sig = computeTwilioSignature(TOKEN, `${PUB}/voice`, params);
+    app = buildServer({ publicUrl: PUB, authToken: TOKEN, dev: false });
+    expect((await post(app, sig)).body).not.toContain('<Recording');
+    await app.close();
+    app = buildServer({ publicUrl: PUB, authToken: TOKEN, dev: false, record: true });
+    const b = (await post(app, sig)).body;
+    expect(b).toContain('<Start><Recording track="both" channels="dual"/></Start><Connect>');
+    expect(configFromEnv({ NODE_ENV: 'development', RECORD_CALLS: '1' }).record).toBe(true);
+    expect(configFromEnv({ NODE_ENV: 'development' }).record).toBe(false);
   });
   it('dev mode skips the signature', async () => {
     app = buildServer({ publicUrl: '', dev: true });

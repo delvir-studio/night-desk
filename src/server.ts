@@ -13,7 +13,7 @@ import { makeSessionToken, validateTwilioSignature } from './signature.js';
 import { loadVoices, type VoiceMap } from './voices.js';
 
 export interface ServerConfig {
-  publicUrl: string; authToken?: string; dev: boolean; llm?: LlmAdapter; cap?: MinuteCap; kase?: CaseFile; voices?: VoiceMap;
+  publicUrl: string; authToken?: string; dev: boolean; llm?: LlmAdapter; cap?: MinuteCap; kase?: CaseFile; voices?: VoiceMap; record?: boolean;
   maxCallsPerMinute?: number; salt?: string;
   /** Close a socket that has not completed setup within this time (default 10 s). */
   setupTimeoutMs?: number;
@@ -23,7 +23,7 @@ export interface ServerConfig {
 
 export function configFromEnv(env = process.env): ServerConfig {
   const dev = env.NODE_ENV === 'development';
-  const cfg: ServerConfig = { publicUrl: (env.PUBLIC_URL ?? '').replace(/\/$/, ''), authToken: env.TWILIO_AUTH_TOKEN, dev, salt: env.HASH_SALT };
+  const cfg: ServerConfig = { publicUrl: (env.PUBLIC_URL ?? '').replace(/\/$/, ''), authToken: env.TWILIO_AUTH_TOKEN, dev, salt: env.HASH_SALT, record: env.RECORD_CALLS === '1' };
   if (selectProvider(env) === 'anthropic') cfg.llm = new AnthropicAdapter({ apiKey: env.ANTHROPIC_API_KEY });
   const capMin = Number(env.DAILY_MINUTE_CAP ?? 60);
   cfg.cap = new MinuteCap(Number.isFinite(capMin) && capMin >= 0 ? capMin : 60, join(env.DATA_DIR ?? 'data', 'minutes.json'));
@@ -33,8 +33,9 @@ export function configFromEnv(env = process.env): ServerConfig {
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-export function buildTwiml(wsUrl: string, token: string, v: { ttsProvider: string; voice: string; ttsLanguage: string }): string {
-  return `<?xml version="1.0" encoding="UTF-8"?><Response><Connect>` +
+export function buildTwiml(wsUrl: string, token: string, v: { ttsProvider: string; voice: string; ttsLanguage: string }, record = false): string {
+  const rec = record ? '<Start><Recording track="both" channels="dual"/></Start>' : '';
+  return `<?xml version="1.0" encoding="UTF-8"?><Response>${rec}<Connect>` +
     `<ConversationRelay url="${esc(wsUrl)}" language="${esc(v.ttsLanguage)}" ttsProvider="${esc(v.ttsProvider)}" voice="${esc(v.voice)}" ` +
     `transcriptionProvider="Deepgram" dtmfDetection="true" interruptible="any">` +
     `<Parameter name="token" value="${esc(token)}"/></ConversationRelay></Connect></Response>`;
@@ -79,7 +80,7 @@ export function buildServer(cfg: ServerConfig): FastifyInstance {
     recent.push(now); hits.set(who, recent);
     const base = (cfg.publicUrl || `http://${req.headers.host}`).replace(/^http/, 'ws');
     const token = makeSessionToken(secret, callSid);
-    return reply.type('text/xml').send(buildTwiml(`${base}/relay`, token, voices.narrator ?? { ttsProvider: 'Google', voice: 'en-US-Neural2-A', ttsLanguage: 'en-US' }));
+    return reply.type('text/xml').send(buildTwiml(`${base}/relay`, token, voices.narrator ?? { ttsProvider: 'Google', voice: 'en-US-Neural2-A', ttsLanguage: 'en-US' }, cfg.record === true));
   });
 
   const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_MESSAGE_BYTES });

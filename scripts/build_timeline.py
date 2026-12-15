@@ -13,7 +13,7 @@ for l in open(jfile):
         try: d = json.loads(m.group(2)); ev.append((secs(m.group(1)), d))
         except Exception: pass
 t0 = next(t for t, d in ev if d["msg"] == "ws_open")
-o = subprocess.run(["ffmpeg", "-i", wav, "-af", "pan=mono|c0=c1,silencedetect=n=-38dB:d=0.9", "-f", "null", "-"], capture_output=True, text=True).stderr
+o = subprocess.run(["ffmpeg", "-i", wav, "-af", f"pan=mono|c0=c{os.environ.get('CALLER_CH', '1')},silencedetect=n=-38dB:d=0.9", "-f", "null", "-"], capture_output=True, text=True).stderr
 st = [float(x) for x in re.findall(r"silence_start: ([\d.]+)", o)]; en = [float(x) for x in re.findall(r"silence_end: ([\d.]+)", o)]
 segs = []; cur = 0.0
 for s, e in zip(st, en + [1e9] * (len(st) - len(en))):
