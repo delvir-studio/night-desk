@@ -52,7 +52,7 @@ describe('session: filter + clue_slip', () => {
     await s.onMessage(JSON.stringify({ type: 'setup', callSid: 'CA1', customParameters: {} }));
     await s.onMessage(JSON.stringify({ type: 'dtmf', digit: '1' }));
     const c = kase.suspects[0]!;
-    s.game.state[c.id]!.composure = 20;
+    s.game.state[c.id]!.composure = 20; s.game.state[c.id]!.turns = 1;
     await s.onMessage(JSON.stringify({ type: 'prompt', voicePrompt: 'where were you', lang: 'en-US', last: true }));
     const text = (sent as { type: string; token?: string }[]).filter((m) => m.type === 'text').map((m) => m.token).join('');
     expect(text).not.toContain('*');
