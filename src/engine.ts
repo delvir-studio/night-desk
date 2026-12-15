@@ -1,0 +1,164 @@
+import { readFileSync } from 'node:fs';
+
+export interface Clue { id: string; text: string }
+export interface SuspectDef {
+  id: string; name: string; aliases: string[]; voice: string; personality: string; alibi: string;
+  secret: string; tells: string[];
+  crack: { keywords: string[]; composureBelow: number; reveals: string };
+  freeClues: { keywords: string[]; clue: string }[];
+  lines: { greet: string[]; steady: string[]; rattled: string[]; clammed: string[]; slip: string[]; interrupted: string[]; deflect: string[]; cracked: string };
+}
+export interface CaseFile {
+  id: string; title: string; victim: string; setting: string; culprit: string;
+  narratorIntro: string; narratorHelp: string; verdictWin: string; verdictLose: string;
+  clues: Clue[]; suspects: SuspectDef[];
+}
+
+export function validateCase(c: CaseFile): CaseFile {
+  if (!c || !Array.isArray(c.suspects) || c.suspects.length !== 3) throw new Error('case needs exactly 3 suspects');
+  if (!c.suspects.some((s) => s.id === c.culprit)) throw new Error('culprit is not a suspect');
+  const ids = new Set(c.clues.map((x) => x.id));
+  for (const s of c.suspects) {
+    if (!ids.has(s.crack.reveals)) throw new Error(`unknown clue ${s.crack.reveals}`);
+    for (const f of s.freeClues) if (!ids.has(f.clue)) throw new Error(`unknown clue ${f.clue}`);
+  }
+  return c;
+}
+
+export function loadCase(file = 'halcyon-room.json'): CaseFile {
+  const url = new URL(`../cases/${file.replace(/[^a-z0-9._-]/gi, '')}`, import.meta.url);
+  return validateCase(JSON.parse(readFileSync(url, 'utf8')) as CaseFile);
+}
+
+export interface SuspectState { composure: number; trust: number; revealed: Set<string>; cracked: boolean; pendingInterrupt: string | null; turns: number; interrupts: number }
+export interface Game {
+  kase: CaseFile; active: string | null; over: boolean; verdict?: Verdict;
+  state: Record<string, SuspectState>; revealed: Set<string>;
+  interruptLog: { suspectId: string; utterance: string; durationMs: number }[];
+}
+export type Mood = 'steady' | 'rattled' | 'clammed' | 'slip' | 'interrupted' | 'deflect' | 'cracked';
+export interface TurnPlan { suspectId: string; mood: Mood; clueId?: string; scriptLine: string; interrupted: boolean; composure: number }
+export interface Verdict { correct: boolean; accused: string; text: string; cluesFound: number }
+export type Route =
+  | { kind: 'switch'; id: string } | { kind: 'accuse'; id: string } | { kind: 'accuse-unknown' }
+  | { kind: 'recap' } | { kind: 'say' };
+
+export function createGame(kase: CaseFile): Game {
+  const state: Record<string, SuspectState> = {};
+  for (const s of kase.suspects) state[s.id] = { composure: 100, trust: 50, revealed: new Set(), cracked: false, pendingInterrupt: null, turns: 0, interrupts: 0 };
+  return { kase, active: null, over: false, state, revealed: new Set(), interruptLog: [] };
+}
+
+const clamp = (n: number) => Math.max(0, Math.min(100, n));
+export const norm = (t: string) => t.toLowerCase().replace(/[^a-z0-9' ]+/g, ' ').replace(/\s+/g, ' ').trim();
+const has = (text: string, words: string[]) => words.some((w) => new RegExp(`\\b${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(text));
+
+export function findSuspect(g: Game, text: string): SuspectDef | null {
+  const t = norm(text);
+  for (const s of g.kase.suspects) if (has(t, [...s.aliases, s.name.toLowerCase()])) return s;
+  return null;
+}
+
+export function suspectByDigit(g: Game, digit: string): SuspectDef | null {
+  const i = Number(digit);
+  return i >= 1 && i <= g.kase.suspects.length ? g.kase.suspects[i - 1] ?? null : null;
+}
+
+export function routeUtterance(g: Game, text: string): Route {
+  const t = norm(text);
+  const who = findSuspect(g, t);
+  if (/\baccus|\bi charge\b|\b(killer|murderer|culprit) is\b|\bit was\b.*\bwho (did|killed)\b/.test(t) || /\bit was\b/.test(t) && who && /\b(did it|killed|done it)\b/.test(t)) {
+    return who ? { kind: 'accuse', id: who.id } : { kind: 'accuse-unknown' };
+  }
+  if (/\b(recap|summary|what do we know|narrator|clues so far)\b/.test(t)) return { kind: 'recap' };
+  if (who && /\b(talk|speak|question|interview|interrogate|see|bring|call|put|switch|go to|back to)\b/.test(t)) return { kind: 'switch', id: who.id };
+  if (who && g.active === null) return { kind: 'switch', id: who.id };
+  return { kind: 'say' };
+}
+
+export function switchTo(g: Game, id: string): void { g.active = id; }
+
+export function applyInterrupt(g: Game, utterance: string, durationMs: number): SuspectState | null {
+  if (!g.active) return null;
+  const st = g.state[g.active]!;
+  st.composure = clamp(st.composure - (durationMs < 2000 ? 18 : 12));
+  st.interrupts += 1;
+  st.pendingInterrupt = utterance;
+  g.interruptLog.push({ suspectId: g.active, utterance, durationMs });
+  return st;
+}
+
+const POLITE = ['please', 'thank you', 'thanks', 'sorry', 'kindly', 'appreciate'];
+const HOSTILE = ['liar', 'lying', 'lie', 'shut up', 'stupid', 'idiot', 'guilty', 'confess'];
+
+const pick = <T,>(arr: T[], i: number): T => arr[i % arr.length]!;
+
+/** Mutates state for one caller utterance directed at the active suspect and returns what happens. */
+export function planTurn(g: Game, text: string): TurnPlan {
+  const s = g.kase.suspects.find((x) => x.id === g.active);
+  if (!s) throw new Error('no active suspect');
+  const st = g.state[s.id]!;
+  const t = norm(text);
+  if (has(t, POLITE)) { st.trust = clamp(st.trust + 6); st.composure = clamp(st.composure + 3); }
+  if (has(t, HOSTILE)) { st.trust = clamp(st.trust - 8); st.composure = clamp(st.composure - 5); }
+  const n = st.turns++;
+  const interrupted = st.pendingInterrupt !== null;
+  st.pendingInterrupt = null;
+  const mk = (mood: Mood, line: string, clueId?: string): TurnPlan => ({ suspectId: s.id, mood, scriptLine: line, clueId, interrupted, composure: st.composure });
+
+  const pressing = has(t, s.crack.keywords);
+  if (pressing && !st.cracked) {
+    if (st.composure < s.crack.composureBelow) {
+      st.cracked = true; st.revealed.add(s.crack.reveals); g.revealed.add(s.crack.reveals);
+      return mk('cracked', s.lines.cracked, s.crack.reveals);
+    }
+    const base = pick(s.lines.deflect, n);
+    return mk('deflect', interrupted ? `${pick(s.lines.interrupted, n)} ${base}` : base);
+  }
+  const mood: Mood = st.composure >= 60 ? 'steady' : st.composure >= 30 ? 'rattled' : 'clammed';
+  if (mood === 'clammed') {
+    if (n % 2 === 1) {
+      const free = s.freeClues[0];
+      if (free) { st.revealed.add(free.clue); g.revealed.add(free.clue); }
+      return mk('slip', pick(s.lines.slip, n), free?.clue);
+    }
+    return mk('clammed', pick(s.lines.clammed, n));
+  }
+  let clueId: string | undefined;
+  for (const f of s.freeClues) if (has(t, f.keywords)) { clueId = f.clue; st.revealed.add(f.clue); g.revealed.add(f.clue); break; }
+  let line = pick(mood === 'steady' ? s.lines.steady : s.lines.rattled, n);
+  if (clueId) {
+    const sl = pick(s.lines.slip, 0);
+    line = mood === 'rattled' ? `${line} ${sl}` : `${line} Well, if you must know: ${sl}`;
+  }
+  if (interrupted) line = `${pick(s.lines.interrupted, n)} ${line}`;
+  return mk(mood, line, clueId);
+}
+
+export function greeting(g: Game, id: string): string { const s = g.kase.suspects.find((x) => x.id === id)!; return pick(s.lines.greet, 0); }
+
+export function recap(g: Game): string {
+  const found = g.kase.clues.filter((c) => g.revealed.has(c.id));
+  if (!found.length) return 'So far you have nothing solid. Keep asking questions.';
+  return `So far: ${found.map((c) => c.text).join(' ')}`;
+}
+
+export function accuse(g: Game, id: string): Verdict {
+  const correct = id === g.kase.culprit;
+  const s = g.kase.suspects.find((x) => x.id === id)!;
+  const text = correct ? g.kase.verdictWin : g.kase.verdictLose.replace('{name}', s.name);
+  g.over = true;
+  g.verdict = { correct, accused: id, text, cluesFound: g.revealed.size };
+  return g.verdict;
+}
+
+export function buildSystemPrompt(g: Game, plan: TurnPlan): string {
+  const s = g.kase.suspects.find((x) => x.id === plan.suspectId)!;
+  return [
+    `You play ${s.name} in a 1940s detective mystery. ${s.personality}`,
+    `Case: ${g.kase.setting} Victim: ${g.kase.victim}.`,
+    `Alibi: ${s.alibi} Secret (never volunteer unless mood is cracked): ${s.secret} Tells: ${s.tells.join('; ')}.`,
+    `Mood now: ${plan.mood}, composure ${plan.composure}/100.${plan.interrupted ? ' The detective just cut you off; react.' : ''}`,
+    'Reply in at most 3 short spoken sentences, no stage directions.',
+  ].join('\n');
+}

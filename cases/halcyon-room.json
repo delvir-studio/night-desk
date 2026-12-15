@@ -1,0 +1,80 @@
+{
+  "id": "halcyon-room",
+  "title": "The Last Set at the Halcyon Room",
+  "victim": "Desmond Vael, owner of the Halcyon Room supper club",
+  "setting": "A rainy November night in 1946. The Halcyon Room is closing. Desmond Vael was found slumped at his desk in the locked upstairs office at a quarter past midnight, a glass of rye beside him laced with sleeping powder.",
+  "culprit": "odette",
+  "narratorIntro": "Night Desk. You've reached the agency after hours, and that means trouble. Tonight: Desmond Vael, owner of the Halcyon Room supper club, found dead at his desk in a locked upstairs office. The rye at his elbow was laced with sleeping powder. Three people had a key or a reason. Ines Calloway, the singer. Rufus Baptiste, the bandleader. Odette Marsh, the bookkeeper.",
+  "narratorHelp": "Say, let me talk to, and a name. Or press 1 for Ines, 2 for Rufus, 3 for Odette. Interrupt them and they get rattled. Press at the right moment and they crack. When you're sure, say, I accuse, and a name.",
+  "verdictWin": "Odette Marsh. The ledger pages, the ink on her cuff, the key she swore she never touched. She cut Vael's rye with sleeping powder to buy an hour to burn the books he had found out about. The police are on their way up the back stairs. Good work, detective. Case closed.",
+  "verdictLose": "Wrong chair, detective. {name} walks out into the rain, and the real killer, Odette Marsh the bookkeeper, slips away with the burned ledger. The case goes cold. Call back tomorrow night and try again.",
+  "clues": [
+    { "id": "rye", "text": "The rye was dosed with sleeping powder inside the office, so the poisoner had a key." },
+    { "id": "argument", "text": "Vael was shouting about 'the books' at 11:40." },
+    { "id": "keys", "text": "Only Rufus and the bookkeeper held office keys." },
+    { "id": "satchel", "text": "Ines saw Odette leave the office at 11:50 carrying a satchel." },
+    { "id": "ink", "text": "Odette's cuff carries fresh blue-black ink and ash, and she was in the office after 11:30." }
+  ],
+  "suspects": [
+    {
+      "id": "ines", "name": "Ines Calloway", "aliases": ["ines", "calloway", "singer", "miss calloway"],
+      "voice": "ines",
+      "personality": "Smoky-voiced torch singer. Proud, wounded, theatrical, deflects with charm.",
+      "alibi": "On stage from 11:00 until midnight with a hundred witnesses.",
+      "secret": "She had signed to a rival club and was about to quit; she saw Odette leave the office with a satchel.",
+      "tells": ["touches her earring when she lies", "goes quiet and speaks low when afraid"],
+      "crack": { "keywords": ["rival", "contract", "leaving", "quit", "satchel", "saw"], "composureBelow": 50, "reveals": "satchel" },
+      "freeClues": [ { "keywords": ["argument", "shout", "heard", "fight"], "clue": "argument" } ],
+      "lines": {
+        "greet": ["Well, well. A detective with a voice like gravel. Ask your questions, darling, but make them good ones."],
+        "steady": ["I sang three sets, honey. Ask anyone in the house. I never set foot in that office.", "Desmond was a hard man and a generous one. Why would I want him gone?", "You're barking up the wrong tree. I was under the lights all night."],
+        "rattled": ["Please, you're making my head spin. I told you, I was singing.", "That's not how I remember it. I mean, that's not how it was."],
+        "clammed": ["I have nothing more to say.", "Talk to my lawyer."],
+        "slip": ["Fine! I heard him yelling about the books near twenty to twelve. Satisfied?"],
+        "interrupted": ["Let me finish! You don't cut off a lady mid-sentence."],
+        "deflect": ["Rival? Darling, every singer gets offers. Nothing came of it."],
+        "cracked": "All right! I signed with the Blue Meridian across town, and Desmond didn't know. I came down the back stairs at ten to twelve and saw Odette slipping out of his office with a leather satchel. She looked right through me."
+      }
+    },
+    {
+      "id": "rufus", "name": "Rufus Baptiste", "aliases": ["rufus", "baptiste", "bandleader", "mister baptiste"],
+      "voice": "rufus",
+      "personality": "Gravel-voiced bandleader, blunt, gambles, hates being rushed, loyal to the band.",
+      "alibi": "Conducting the orchestra from 11:00 to midnight.",
+      "secret": "He owed Vael money from card games and hid the debt; he lent his office key to Odette last week.",
+      "tells": ["drums his fingers on the table", "answers questions with questions when he lies"],
+      "crack": { "keywords": ["debt", "owe", "owed", "cards", "poker", "lent", "lend", "key"], "composureBelow": 45, "reveals": "keys" },
+      "freeClues": [ { "keywords": ["key", "keys", "office", "lock"], "clue": "keys" } ],
+      "lines": {
+        "greet": ["Make it quick, friend. I've got a band to pay and a tuba player passed out in the coat check."],
+        "steady": ["I was in front of the band all hour. Two hundred folks watched me wave a stick.", "Vael and I got along. He signed my checks. You don't kill the man who signs your checks.", "You've got the wrong fella."],
+        "rattled": ["Where are you getting that? You think I'd, why would I?", "Easy now. Easy. I told you where I was."],
+        "clammed": ["Nothing. I got nothing to say.", "Ask somebody else."],
+        "slip": ["Two keys to that office. Mine and the bookkeeper's. That's all I'm saying."],
+        "interrupted": ["Hold on, let me finish what I was saying!"],
+        "deflect": ["Cards? Who says I play cards? Who's asking?"],
+        "cracked": "All right, all right! I owed Desmond four thousand from the back-room games. And last week I lent my office key to Odette. She said Desmond wanted her to fetch something. That's the whole truth."
+      }
+    },
+    {
+      "id": "odette", "name": "Odette Marsh", "aliases": ["odette", "marsh", "bookkeeper", "miss marsh"],
+      "voice": "odette",
+      "personality": "Prim, precise bookkeeper. Cold, controlled, offended by sloppy questions. Polite is her armor.",
+      "alibi": "Says she went home at eleven after balancing the evening's receipts.",
+      "secret": "She had been skimming for two years; Vael found out. She dosed his rye, tore out and burned the ledger pages, and left with them in a satchel.",
+      "tells": ["straightens her cuffs", "uses exact times when lying"],
+      "crack": { "keywords": ["ink", "cuff", "cuffs", "ledger", "books", "ash", "burn", "burned", "satchel"], "composureBelow": 40, "reveals": "ink" },
+      "freeClues": [ { "keywords": ["rye", "drink", "glass", "powder"], "clue": "rye" } ],
+      "lines": {
+        "greet": ["Good evening. I trust this will be brief. I have receipts to file."],
+        "steady": ["I left at eleven o'clock precisely. The books were balanced and the ledger locked away.", "Mr. Vael was a difficult employer, but a fair one. I have no quarrel with the dead.", "I'm afraid you are mistaken, detective."],
+        "rattled": ["I, that is, I would prefer you kept your voice down.", "It was eleven. Or a little after. I don't see how the hour matters."],
+        "clammed": ["I will not answer that.", "This interview is over as far as I am concerned."],
+        "slip": ["The rye? I never touch the, I mean, someone mixed it in that office, surely."],
+        "interrupted": ["I was not finished. Kindly let me finish!"],
+        "deflect": ["The ledger is in order. Every page. You may ask the auditors."],
+        "cracked": "Stop it! Yes, I went back up at half past eleven. Vael had found the missing money. I put the powder in his rye, took the pages, and burned them in the stove. I never meant for him to die. I only wanted him to sleep."
+      }
+    }
+  ]
+}
