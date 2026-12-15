@@ -26,7 +26,7 @@ Source: twilio.devpost.com/rules, read in Chrome 2026-12-14.
 ## Decision (owner, 2026-12-14)
 - Concept A, Night Desk, Track 2. A 1940s detective agency line: the caller questions 3 suspects, each with a distinct voice and swapped mid-call; suspects react to interruptions, tone and timing; one case a day.
 - Twilio upgrade with a card on file: approved. $25 credit form needs DOB, ID check, ToS tick and Account SID, so the owner fills it (NEEDS-YOU [twilio:account]).
-- AI model: Claude Haiku 5.5, paid, own workspace with a $5/month cap (owner 2026-12-14; workspace creation pending owner OK). Daily minute cap DAILY_MINUTE_CAP. GitHub org + YouTube channel are owner steps ([twilio:public-surfaces]).
+- AI model: Claude Haiku 5.5, paid, own workspace with a $5/month cap (owner 2026-12-14; workspace creation pending owner OK). Daily minute cap DAILY_MINUTE_CAP=180 on the droplet (owner approved 2026-12-15 for the judging window, through 2027-02-16). GitHub org + YouTube channel are owner steps ([twilio:public-surfaces]).
 
 ## Build order
 1. Local WebSocket server speaking the Conversation Relay protocol + a text simulator, so we can build before the account exists.
