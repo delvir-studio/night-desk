@@ -1,0 +1,94 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import WebSocket from 'ws';
+import { buildServer } from '../src/server.js';
+import { computeTwilioSignature, makeSessionToken, validateTwilioSignature, verifySessionToken } from '../src/signature.js';
+
+const TOKEN = 'test-token';
+const PUB = 'https://night.example.test';
+const SID = 'CA' + 'a'.repeat(32);
+const body = `CallSid=${SID}&From=%2B15550001111`;
+const params = { CallSid: SID, From: '+15550001111' };
+let app: ReturnType<typeof buildServer> | undefined;
+afterEach(async () => { await app?.close(); app = undefined; });
+
+describe('signature', () => {
+  it('matches the documented algorithm and rejects tampering', () => {
+    const sig = computeTwilioSignature(TOKEN, `${PUB}/voice`, params);
+    expect(validateTwilioSignature(TOKEN, `${PUB}/voice`, params, sig)).toBe(true);
+    expect(validateTwilioSignature(TOKEN, `${PUB}/voice`, { ...params, From: 'x' }, sig)).toBe(false);
+    expect(validateTwilioSignature(TOKEN, `${PUB}/voice`, params, undefined)).toBe(false);
+    expect(validateTwilioSignature('other', `${PUB}/voice`, params, sig)).toBe(false);
+  });
+  it('session tokens expire and bind to the call', () => {
+    const t = makeSessionToken('s', SID, 1_000_000);
+    expect(verifySessionToken('s', SID, t, 1_000_000)).toBe(true);
+    expect(verifySessionToken('s', 'CAother', t, 1_000_000)).toBe(false);
+    expect(verifySessionToken('s', SID, t, 1_000_000 + 400_000)).toBe(false);
+  });
+});
+
+describe('POST /voice', () => {
+  const post = (a: ReturnType<typeof buildServer>, sig?: string) =>
+    a.inject({ method: 'POST', url: '/voice', payload: body, headers: { 'content-type': 'application/x-www-form-urlencoded', ...(sig ? { 'x-twilio-signature': sig } : {}) } });
+
+  it('403 without a valid signature, TwiML with one', async () => {
+    app = buildServer({ publicUrl: PUB, authToken: TOKEN, dev: false });
+    expect((await post(app)).statusCode).toBe(403);
+    expect((await post(app, 'bad')).statusCode).toBe(403);
+    const ok = await post(app, computeTwilioSignature(TOKEN, `${PUB}/voice`, params));
+    expect(ok.statusCode).toBe(200);
+    expect(ok.body).toContain('<ConversationRelay url="wss://night.example.test/relay"');
+    expect(ok.body).toContain('<Parameter name="token"');
+  });
+  it('dev mode skips the signature', async () => {
+    app = buildServer({ publicUrl: '', dev: true });
+    expect((await post(app)).statusCode).toBe(200);
+  });
+  it('rate limits per caller', async () => {
+    app = buildServer({ publicUrl: '', dev: true, maxCallsPerMinute: 2 });
+    await post(app); await post(app);
+    expect((await post(app)).body).toContain('busy');
+  });
+});
+
+describe('websocket call', () => {
+  it('streams narrator intro, switches voice, handles interrupt and verdict', async () => {
+    app = buildServer({ publicUrl: '', dev: true });
+    await app.listen({ port: 0, host: '127.0.0.1' });
+    const port = (app.server.address() as { port: number }).port;
+    const ws = new WebSocket(`ws://127.0.0.1:${port}/relay`);
+    const msgs: { type: string; token?: string; voice?: string; last?: boolean }[] = [];
+    ws.on('message', (d) => msgs.push(JSON.parse(d.toString())));
+    await new Promise((r) => ws.on('open', r));
+    const waitLast = async (n: number) => { for (let i = 0; i < 100 && msgs.filter((m) => m.last).length < n; i++) await new Promise((r) => setTimeout(r, 20)); };
+    ws.send(JSON.stringify({ type: 'setup', callSid: SID, customParameters: {} }));
+    await waitLast(1);
+    ws.send(JSON.stringify({ type: 'dtmf', digit: '1' }));
+    await waitLast(2);
+    ws.send(JSON.stringify({ type: 'interrupt', utteranceUntilInterrupt: 'Well', durationUntilInterruptMs: 500 }));
+    ws.send(JSON.stringify({ type: 'prompt', voicePrompt: 'where were you', last: true }));
+    await waitLast(3);
+    ws.send(JSON.stringify({ type: 'prompt', voicePrompt: 'I accuse Odette Marsh', last: true }));
+    await waitLast(4);
+    const voices = msgs.filter((m) => m.type === 'language').map((m) => m.voice);
+    expect(voices).toEqual(['en-US-Journey-D', 'en-US-Journey-F', 'en-US-Journey-D']);
+    const text = msgs.filter((m) => m.type === 'text').map((m) => m.token).join('');
+    expect(text).toContain('Let me finish');
+    expect(text).toContain('Case closed');
+    expect(msgs.some((m) => m.type === 'end')).toBe(true);
+    ws.close();
+  });
+  it('rejects setup without a valid token outside dev', async () => {
+    app = buildServer({ publicUrl: PUB, authToken: TOKEN, dev: false });
+    await app.listen({ port: 0, host: '127.0.0.1' });
+    const port = (app.server.address() as { port: number }).port;
+    const ws = new WebSocket(`ws://127.0.0.1:${port}/relay`);
+    const got: string[] = [];
+    ws.on('message', (d) => got.push(d.toString()));
+    await new Promise((r) => ws.on('open', r));
+    const closed = new Promise((r) => ws.on('close', r));
+    ws.send(JSON.stringify({ type: 'setup', callSid: SID, customParameters: { token: 'bad' } }));
+    await closed;
+    expect(got).toHaveLength(0);
+  });
+});

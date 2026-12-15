@@ -1,0 +1,160 @@
+import { createHash } from 'node:crypto';
+import {
+  accuse, applyInterrupt, buildSystemPrompt, createGame, findSuspect, greeting, planTurn, recap,
+  routeUtterance, suspectByDigit, switchTo, type CaseFile, type Game, type TurnPlan,
+} from './engine.js';
+import type { ChatMessage, LlmAdapter } from './llm.js';
+import { parseInbound, type Outbound } from './protocol.js';
+import { verifySessionToken } from './signature.js';
+import type { VoiceMap } from './voices.js';
+
+export interface SessionDeps {
+  send: (m: Outbound) => void;
+  close: () => void;
+  llm: LlmAdapter;
+  kase: CaseFile;
+  voices: VoiceMap;
+  secret?: string;
+  dev: boolean;
+  log?: (msg: string, ctx?: Record<string, unknown>) => void;
+  now?: () => number;
+}
+
+const MAX_PROMPT_CHARS = 500;
+const MAX_TURNS = 150;
+const MAX_CALL_MS = 20 * 60_000;
+const RATE_WINDOW_MS = 20_000;
+const RATE_MAX = 10;
+
+export class CallSession {
+  game: Game;
+  ready = false;
+  callRef = 'unknown';
+  voiceKey: string | null = null;
+  private turns = 0;
+  private startedAt: number;
+  private stamps: number[] = [];
+  private abort: AbortController | null = null;
+  private history: Record<string, ChatMessage[]> = {};
+  private chain: Promise<void> = Promise.resolve();
+
+  constructor(private d: SessionDeps) {
+    this.game = createGame(d.kase);
+    this.startedAt = (d.now ?? Date.now)();
+  }
+
+  /** Messages are processed in order; an interrupt/new prompt aborts the speech in flight first. */
+  onMessage(raw: string): Promise<void> {
+    const m = parseInbound(raw);
+    if (!m) { this.d.log?.('bad_message', { call: this.callRef }); return Promise.resolve(); }
+    if (m.type === 'interrupt' || m.type === 'prompt') this.abort?.abort();
+    this.chain = this.chain.then(() => this.handle(m)).catch((e) => this.d.log?.('handler_error', { call: this.callRef, err: String(e) }));
+    return this.chain;
+  }
+
+  private async handle(m: NonNullable<ReturnType<typeof parseInbound>>): Promise<void> {
+    if (m.type === 'setup') return this.onSetup(m);
+    if (!this.ready || this.game.over) return;
+    switch (m.type) {
+      case 'interrupt': applyInterrupt(this.game, m.utteranceUntilInterrupt, m.durationUntilInterruptMs); return;
+      case 'dtmf': {
+        const s = suspectByDigit(this.game, m.digit);
+        if (s) await this.enterSuspect(s.id);
+        return;
+      }
+      case 'prompt': if (m.last) await this.onPrompt(m.voicePrompt.slice(0, MAX_PROMPT_CHARS)); return;
+      case 'error': this.d.log?.('twilio_error', { call: this.callRef, desc: m.description }); return;
+      default: return;
+    }
+  }
+
+  private async onSetup(m: Extract<ReturnType<typeof parseInbound>, { type: 'setup' }>): Promise<void> {
+    this.callRef = createHash('sha256').update(m.callSid).digest('hex').slice(0, 10);
+    if (!this.d.dev && !(this.d.secret && verifySessionToken(this.d.secret, m.callSid, m.customParameters.token))) {
+      this.d.log?.('setup_rejected', { call: this.callRef });
+      this.d.close();
+      return;
+    }
+    this.ready = true;
+    await this.speak('narrator', `${this.d.kase.narratorIntro} ${this.d.kase.narratorHelp}`);
+  }
+
+  private limited(): string | null {
+    const now = (this.d.now ?? Date.now)();
+    if (now - this.startedAt > MAX_CALL_MS || this.turns >= MAX_TURNS) return 'Time is up, detective. The night desk is closing. Call back tomorrow.';
+    this.stamps = this.stamps.filter((t) => now - t < RATE_WINDOW_MS);
+    if (this.stamps.length >= RATE_MAX) return 'Easy, detective. One question at a time.';
+    this.stamps.push(now);
+    this.turns++;
+    return null;
+  }
+
+  private async onPrompt(text: string): Promise<void> {
+    if (!text.trim()) return;
+    const lim = this.limited();
+    if (lim) {
+      await this.speak('narrator', lim);
+      if (lim.startsWith('Time')) this.finish();
+      return;
+    }
+    const g = this.game;
+    const r = routeUtterance(g, text);
+    switch (r.kind) {
+      case 'accuse': {
+        const v = accuse(g, r.id);
+        await this.speak('narrator', v.text);
+        this.finish();
+        return;
+      }
+      case 'accuse-unknown': await this.speak('narrator', 'Accuse who? Name Ines Calloway, Rufus Baptiste, or Odette Marsh.'); return;
+      case 'recap': await this.speak('narrator', `${this.game.kase.narratorHelp} ${recap(g)}`); return;
+      case 'switch': await this.enterSuspect(r.id); return;
+      case 'say': break;
+    }
+    if (!g.active) { await this.speak('narrator', this.game.kase.narratorHelp); return; }
+    const plan = planTurn(g, text);
+    const suspect = g.kase.suspects.find((s) => s.id === plan.suspectId)!;
+    const hist = (this.history[suspect.id] ??= []);
+    hist.push({ role: 'user', content: text });
+    const reply = await this.speak(suspect.voice, (sig) => this.stream(hist, plan, sig));
+    if (reply) hist.push({ role: 'assistant', content: reply });
+    if (hist.length > 12) hist.splice(0, hist.length - 12);
+  }
+
+  private async enterSuspect(id: string): Promise<void> {
+    switchTo(this.game, id);
+    const s = this.game.kase.suspects.find((x) => x.id === id)!;
+    await this.speak(s.voice, greeting(this.game, id));
+  }
+
+  private stream(hist: ChatMessage[], plan: TurnPlan, signal: AbortSignal): AsyncIterable<string> {
+    const messages: ChatMessage[] = [{ role: 'system', content: buildSystemPrompt(this.game, plan) }, ...hist];
+    return this.d.llm.generate(messages, { plan, maxTokens: 120, signal });
+  }
+
+  private finish(): void {
+    this.d.send({ type: 'end' });
+    setTimeout(() => this.d.close(), 3000).unref();
+  }
+
+  /** Switches voice if needed, streams tokens as they arrive, returns the spoken text. */
+  private async speak(voiceKey: string, content: string | ((signal: AbortSignal) => AsyncIterable<string>)): Promise<string> {
+    const ac = (this.abort = new AbortController());
+    if (this.voiceKey !== voiceKey) {
+      const v = this.d.voices[voiceKey];
+      if (v) this.d.send({ type: 'language', ttsLanguage: v.ttsLanguage, ttsProvider: v.ttsProvider, voice: v.voice });
+      this.voiceKey = voiceKey;
+    }
+    let out = '';
+    const src = typeof content === 'function' ? content(ac.signal) : typeof content === 'string' ? (async function* () { for (const w of content.split(/(?<=\s)/)) yield w; })() : content;
+    for await (const tok of src) {
+      if (ac.signal.aborted) return out;
+      out += tok;
+      this.d.send({ type: 'text', token: tok, last: false });
+    }
+    if (!ac.signal.aborted) this.d.send({ type: 'text', token: '', last: true });
+    return out;
+  }
+}
+
+export { findSuspect };
