@@ -18,6 +18,7 @@ export interface SessionDeps {
   dev: boolean;
   log?: (msg: string, ctx?: Record<string, unknown>) => void;
   now?: () => number;
+  logReplies?: boolean;
 }
 
 const MAX_PROMPT_CHARS = 500;
@@ -32,6 +33,7 @@ export class CallSession {
   callRef = 'unknown';
   voiceKey: string | null = null;
   private turns = 0;
+  private promptAt = 0;
   private startedAt: number;
   private stamps: number[] = [];
   private abort: AbortController | null = null;
@@ -56,7 +58,7 @@ export class CallSession {
     if (m.type === 'setup') return this.onSetup(m);
     if (!this.ready || this.game.over) return;
     switch (m.type) {
-      case 'interrupt': applyInterrupt(this.game, m.utteranceUntilInterrupt, m.durationUntilInterruptMs); return;
+      case 'interrupt': this.d.log?.('interrupt', { call: this.callRef, ms: m.durationUntilInterruptMs }); applyInterrupt(this.game, m.utteranceUntilInterrupt, m.durationUntilInterruptMs); return;
       case 'dtmf': {
         const s = suspectByDigit(this.game, m.digit);
         if (s) await this.enterSuspect(s.id);
@@ -71,11 +73,12 @@ export class CallSession {
   private async onSetup(m: Extract<ReturnType<typeof parseInbound>, { type: 'setup' }>): Promise<void> {
     this.callRef = createHash('sha256').update(m.callSid).digest('hex').slice(0, 10);
     if (!this.d.dev && !(this.d.secret && verifySessionToken(this.d.secret, m.callSid, m.customParameters.token))) {
-      this.d.log?.('setup_rejected', { call: this.callRef });
+      this.d.log?.('ws_setup_rejected', { call: this.callRef, reason: this.d.secret ? 'bad_token' : 'no_secret' });
       this.d.close();
       return;
     }
     this.ready = true;
+    this.d.log?.('ws_setup_accepted', { call: this.callRef });
     await this.speak('narrator', `${this.d.kase.narratorIntro} ${this.d.kase.narratorHelp}`);
   }
 
@@ -91,6 +94,8 @@ export class CallSession {
 
   private async onPrompt(text: string): Promise<void> {
     if (!text.trim()) return;
+    this.d.log?.('prompt', { call: this.callRef, chars: text.length });
+    this.promptAt = Date.now();
     const lim = this.limited();
     if (lim) {
       await this.speak('narrator', lim);
@@ -122,6 +127,7 @@ export class CallSession {
   }
 
   private async enterSuspect(id: string): Promise<void> {
+    this.d.log?.('suspect_switch', { call: this.callRef, to: id });
     switchTo(this.game, id);
     const s = this.game.kase.suspects.find((x) => x.id === id)!;
     await this.speak(s.voice, greeting(this.game, id));
@@ -147,13 +153,17 @@ export class CallSession {
       this.voiceKey = voiceKey;
     }
     let out = '';
+    let n = 0;
+    const t0 = this.promptAt;
     const src = typeof content === 'function' ? content(ac.signal) : typeof content === 'string' ? (async function* () { for (const w of content.split(/(?<=\s)/)) yield w; })() : content;
     for await (const tok of src) {
       if (ac.signal.aborted) return out;
       out += tok;
+      if (++n === 1 && typeof content === 'function' && t0) this.d.log?.('reply_start', { call: this.callRef, voice: voiceKey, latency_ms: Date.now() - t0 });
       this.d.send({ type: 'text', token: tok, last: false });
     }
     if (!ac.signal.aborted) this.d.send({ type: 'text', token: '', last: true });
+    this.d.log?.('reply_done', { call: this.callRef, voice: voiceKey, tokens: n, aborted: ac.signal.aborted, ...(this.d.logReplies ? { text: out } : {}) });
     return out;
   }
 }

@@ -80,14 +80,15 @@ export function buildServer(cfg: ServerConfig): FastifyInstance {
 
   const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_MESSAGE_BYTES });
   app.server.on('upgrade', (req, socket, head) => {
-    if (!req.url?.startsWith('/relay') || (!cfg.dev && !cfg.authToken)) { socket.destroy(); return; }
+    if (!req.url?.startsWith('/relay') || (!cfg.dev && !cfg.authToken)) { log('ws_upgrade_rejected', { reason: !req.url?.startsWith('/relay') ? 'bad_path' : 'unconfigured' }); socket.destroy(); return; }
     wss.handleUpgrade(req, socket, head, (ws) => {
       const startedAt = Date.now();
-      ws.on('close', () => cap.addSeconds((Date.now() - startedAt) / 1000));
+      log('ws_open');
+      ws.on('close', (code) => { const sec = (Date.now() - startedAt) / 1000; cap.addSeconds(sec); log('ws_close', { call: session.callRef, code, duration_s: Math.round(sec * 10) / 10 }); });
       const session = new CallSession({
         send: (m) => { if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(m)); },
         close: () => ws.close(),
-        llm, kase, voices, secret: cfg.authToken, dev: cfg.dev, log,
+        llm, kase, voices, secret: cfg.authToken, dev: cfg.dev, log, logReplies: process.env.LOG_REPLIES === '1',
       });
       ws.on('message', (data) => { void session.onMessage(data.toString()); });
       ws.on('error', () => ws.close());
