@@ -5,7 +5,7 @@ export type VoiceMap = Record<string, Voice>;
 export const DEFAULT_VOICES: VoiceMap = {
   narrator: { ttsProvider: 'Google', voice: 'en-US-Neural2-A', ttsLanguage: 'en-US' },
   ines: { ttsProvider: 'Google', voice: 'en-US-Journey-F', ttsLanguage: 'en-US' },
-  rufus: { ttsProvider: 'Google', voice: 'en-US-Journey-O', ttsLanguage: 'en-US' },
+  rufus: { ttsProvider: 'Google', voice: 'en-US-Journey-D', ttsLanguage: 'en-US' },
   odette: { ttsProvider: 'Google', voice: 'en-US-Neural2-C', ttsLanguage: 'en-US' },
   gus: { ttsProvider: 'Google', voice: 'en-US-Neural2-D', ttsLanguage: 'en-US' },
   lorna: { ttsProvider: 'Google', voice: 'en-US-Neural2-F', ttsLanguage: 'en-US' },
@@ -19,3 +19,10 @@ export function loadVoices(json = process.env.VOICES_JSON): VoiceMap {
   if (!json) return DEFAULT_VOICES;
   try { return { ...DEFAULT_VOICES, ...(JSON.parse(json) as VoiceMap) }; } catch { return DEFAULT_VOICES; }
 }
+
+/** Real genders per Google Cloud TTS voice list (docs.cloud.google.com/text-to-speech/docs/list-voices-and-types, read 2026-12-15; Journey = Chirp-HD). */
+export const VOICE_GENDERS: Record<string, 'male' | 'female'> = {
+  'en-US-Neural2-A': 'male', 'en-US-Neural2-C': 'female', 'en-US-Neural2-D': 'male', 'en-US-Neural2-E': 'female',
+  'en-US-Neural2-F': 'female', 'en-US-Neural2-G': 'female', 'en-US-Neural2-H': 'female', 'en-US-Neural2-I': 'male', 'en-US-Neural2-J': 'male',
+  'en-US-Journey-D': 'male', 'en-US-Journey-F': 'female', 'en-US-Journey-O': 'female',
+};

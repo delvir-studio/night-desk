@@ -143,7 +143,13 @@
         "composure": -20,
         "trust": -2,
         "style": "flustered"
-      }
+      },
+      "gender": "female",
+      "returnLines": [
+        "Back again, darling? I do hope you brought better questions.",
+        "You again. Fine. Try me once more.",
+        "Persistent, aren't you? Go on, then."
+      ]
     },
     {
       "id": "rufus",
@@ -219,7 +225,13 @@
         "composure": -10,
         "trust": -10,
         "style": "angry"
-      }
+      },
+      "gender": "male",
+      "returnLines": [
+        "Back already? I've still got a band to pay. Make it quick.",
+        "You again. Spit it out, friend.",
+        "Third time? Ask, then let me work."
+      ]
     },
     {
       "id": "odette",
@@ -296,7 +308,13 @@
         "composure": -6,
         "trust": -14,
         "style": "cold"
-      }
+      },
+      "gender": "female",
+      "returnLines": [
+        "You have returned. Do be concise.",
+        "Again? Very well. I have receipts waiting.",
+        "Back once more. Please be precise this time."
+      ]
     }
   ]
 }

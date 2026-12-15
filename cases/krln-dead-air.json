@@ -144,7 +144,13 @@
           "Theo? Theo fixes the board. He is in and out of every room all night."
         ],
         "cracked": "Oh, all right! At twenty to twelve I saw Theo carry a coil of cloth cable into Studio B. I thought it was a repair. I kept quiet because he knows about my old contract fraud."
-      }
+      },
+      "gender": "female",
+      "returnLines": [
+        "Back for an encore, detective? Do go on.",
+        "You again. The microphone is still warm.",
+        "Another round? I do love an audience."
+      ]
     },
     {
       "id": "theo",
@@ -223,7 +229,13 @@
           "Burns? I solder all day. Occupational hazard, chief."
         ],
         "cracked": "Okay, okay! Carter found my bootleg discs in the closet and swore he'd name me on air. I carried the cable into Studio B and rigged the stand. I only wanted him off the air, not dead."
-      }
+      },
+      "gender": "male",
+      "returnLines": [
+        "Hey, back again. Watch the cables, okay?",
+        "Oh, you again. What now?",
+        "Still here, huh? Fire away."
+      ]
     },
     {
       "id": "dolores",
@@ -302,7 +314,13 @@
           "The closet? I am an ad woman, detective. I sell soap, not wire."
         ],
         "cracked": "Fine. At a quarter past eleven Carter told me he would name the man in the engineering closet on air. I didn't know who. I said nothing so the sponsor wouldn't pull the show."
-      }
+      },
+      "gender": "female",
+      "returnLines": [
+        "Back so soon, detective? The clock is still ticking.",
+        "You again. Make it count.",
+        "Another visit? Time is money, dear."
+      ]
     }
   ]
 }

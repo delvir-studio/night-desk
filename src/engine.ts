@@ -4,7 +4,7 @@ export interface InterruptReaction { composure: number; trust: number; style: 'f
 export const DEFAULT_INTERRUPT: InterruptReaction = { composure: -15, trust: 0, style: 'flustered' };
 export interface Clue { id: string; text: string; keywords: string[]; slipLine: string }
 export interface SuspectDef {
-  id: string; name: string; aliases: string[]; voice: string; personality: string; alibi: string;
+  id: string; name: string; gender: 'male' | 'female'; returnLines: string[]; aliases: string[]; voice: string; personality: string; alibi: string;
   secret: string; tells: string[];
   interrupt?: InterruptReaction;
   crack: { keywords: string[]; composureBelow: number; reveals: string };
@@ -25,6 +25,8 @@ export function validateCase(c: CaseFile): CaseFile {
   for (const s of c.suspects) {
     if (!ids.has(s.crack.reveals)) throw new Error(`unknown clue ${s.crack.reveals}`);
     for (const f of s.freeClues) if (!ids.has(f.clue)) throw new Error(`unknown clue ${f.clue}`);
+    if (s.gender !== 'male' && s.gender !== 'female') throw new Error(`suspect ${s.id} needs gender`);
+    if (!Array.isArray(s.returnLines) || s.returnLines.length < 2) throw new Error(`suspect ${s.id} needs returnLines`);
     if (s.interrupt && !(['flustered', 'cold', 'angry'] as string[]).includes(s.interrupt.style)) throw new Error(`bad interrupt style for ${s.id}`);
   }
   return c;
@@ -40,6 +42,7 @@ export interface Game {
   kase: CaseFile; active: string | null; over: boolean; verdict?: Verdict;
   state: Record<string, SuspectState>; revealed: Set<string>;
   interruptLog: { suspectId: string; utterance: string; durationMs: number }[];
+  visits: Record<string, number>;
 }
 export type Mood = 'steady' | 'rattled' | 'clammed' | 'slip' | 'interrupted' | 'deflect' | 'cracked';
 export interface TurnPlan { suspectId: string; mood: Mood; clueId?: string; scriptLine: string; interrupted: boolean; cutOff?: string; composure: number; trust: number; interruptStyle?: InterruptReaction['style'] }
@@ -51,7 +54,7 @@ export type Route =
 export function createGame(kase: CaseFile): Game {
   const state: Record<string, SuspectState> = {};
   for (const s of kase.suspects) state[s.id] = { composure: 100, trust: 50, revealed: new Set(), cracked: false, pendingInterrupt: null, cutOff: '', turns: 0, interrupts: 0 };
-  return { kase, active: null, over: false, state, revealed: new Set(), interruptLog: [] };
+  return { kase, active: null, over: false, state, revealed: new Set(), interruptLog: [], visits: {} };
 }
 
 const clamp = (n: number) => Math.max(0, Math.min(100, n));
@@ -167,7 +170,12 @@ export function planTurn(g: Game, text: string): TurnPlan {
   return mk(mood, line, clueId);
 }
 
-export function greeting(g: Game, id: string): string { const s = g.kase.suspects.find((x) => x.id === id)!; return pick(s.lines.greet, 0); }
+/** First visit: the greeting. Return visits: the next unused returnLine; null once they run out (never repeats a line). */
+export function greeting(g: Game, id: string): string | null {
+  const s = g.kase.suspects.find((x) => x.id === id)!;
+  const n = (g.visits[id] = (g.visits[id] ?? 0) + 1);
+  return n === 1 ? pick(s.lines.greet, 0) : (s.returnLines[n - 2] ?? null);
+}
 
 export function recap(g: Game): string {
   const found = g.kase.clues.filter((c) => g.revealed.has(c.id));

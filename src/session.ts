@@ -155,7 +155,9 @@ export class CallSession {
     this.d.log?.('suspect_switch', { call: this.callRef, to: id });
     switchTo(this.game, id);
     const s = this.game.kase.suspects.find((x) => x.id === id)!;
-    await this.speak(s.voice, greeting(this.game, id));
+    const line = greeting(this.game, id);
+    if (line) await this.speak(s.voice, line);
+    else if (this.voiceKey !== s.voice) { const v = this.d.voices[s.voice]; if (v) this.d.send({ type: 'language', ttsLanguage: v.ttsLanguage, ttsProvider: v.ttsProvider, voice: v.voice }); this.voiceKey = s.voice; }
   }
 
   private stream(hist: ChatMessage[], plan: TurnPlan, signal: AbortSignal): AsyncIterable<string> {

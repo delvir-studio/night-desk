@@ -142,7 +142,13 @@
           "Oil? I work with oil all night. Everything on this floor is greasy."
         ],
         "cracked": "All right! A fella in a camel coat paid me at the dock to ruin the plate. Pike caught me at the vault. We argued at the top of the stairs, and I shoved him. I never meant for him to fall."
-      }
+      },
+      "gender": "male",
+      "returnLines": [
+        "You again, pal? The presses are still rolling.",
+        "Back already? Make it quick.",
+        "Third time? Ask and get out of my way."
+      ]
     },
     {
       "id": "lorna",
@@ -220,7 +226,13 @@
           "The dock? I never go near the dock. Too much damp for my shoes."
         ],
         "cracked": "Okay! I slipped out for air at midnight and saw Gus take a fat envelope from a man in a camel coat at the loading dock. I was scared, so I kept quiet. Pike died for that plate."
-      }
+      },
+      "gender": "female",
+      "returnLines": [
+        "Back for more, detective? Earn it this time.",
+        "You again. Go ahead, ask.",
+        "Still digging? Fine, shoot."
+      ]
     },
     {
       "id": "mabel",
@@ -294,7 +306,13 @@
           "The vault? That is the pressman's concern, not a proofreader's."
         ],
         "cracked": "Very well. Only Gus and the editor have vault keys, and I saw the vault door ajar at twenty past one with Gus's rag on the latch. I should have said so sooner."
-      }
+      },
+      "gender": "female",
+      "returnLines": [
+        "You are back. Please keep your voice low.",
+        "Again? Very well. I am still proofreading.",
+        "Once more, then. Quietly, please."
+      ]
     }
   ]
 }
