@@ -15,6 +15,10 @@ import { loadVoices, type VoiceMap } from './voices.js';
 export interface ServerConfig {
   publicUrl: string; authToken?: string; dev: boolean; llm?: LlmAdapter; cap?: MinuteCap; kase?: CaseFile; voices?: VoiceMap;
   maxCallsPerMinute?: number; salt?: string;
+  /** Close a socket that has not completed setup within this time (default 10 s). */
+  setupTimeoutMs?: number;
+  /** Refuse new WebSocket upgrades beyond this many live sockets (default 20). */
+  maxConnections?: number;
 }
 
 export function configFromEnv(env = process.env): ServerConfig {
@@ -81,6 +85,7 @@ export function buildServer(cfg: ServerConfig): FastifyInstance {
   const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_MESSAGE_BYTES });
   app.server.on('upgrade', (req, socket, head) => {
     if (!req.url?.startsWith('/relay') || (!cfg.dev && !cfg.authToken)) { log('ws_upgrade_rejected', { reason: !req.url?.startsWith('/relay') ? 'bad_path' : 'unconfigured' }); socket.destroy(); return; }
+    if (wss.clients.size >= (cfg.maxConnections ?? 20)) { log('ws_upgrade_rejected', { reason: 'too_many' }); socket.destroy(); return; }
     wss.handleUpgrade(req, socket, head, (ws) => {
       const startedAt = Date.now();
       const kase = cfg.kase ?? loadTodaysCase();
@@ -91,9 +96,18 @@ export function buildServer(cfg: ServerConfig): FastifyInstance {
         close: () => ws.close(),
         llm, kase, voices, secret: cfg.authToken, dev: cfg.dev, log, logReplies: process.env.LOG_REPLIES === '1',
       });
+      const setupTimer = setTimeout(() => { if (!session.ready) { log('ws_setup_timeout'); ws.terminate(); } }, cfg.setupTimeoutMs ?? 10_000);
+      setupTimer.unref();
+      ws.on('close', () => clearTimeout(setupTimer));
       ws.on('message', (data) => { void session.onMessage(data.toString()); });
       ws.on('error', () => ws.close());
     });
+  });
+  app.addHook('preClose', async () => {
+    // Drop live calls first so their minutes reach the daily counter before the process exits.
+    for (const c of wss.clients) c.terminate();
+    for (let i = 0; i < 50 && wss.clients.size > 0; i++) await new Promise((r) => setTimeout(r, 20));
+    await new Promise((r) => setTimeout(r, 20));
   });
   app.addHook('onClose', async () => { wss.close(); });
   return app;

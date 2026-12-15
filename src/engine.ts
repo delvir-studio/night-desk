@@ -80,6 +80,7 @@ export function routeUtterance(g: Game, text: string): Route {
   if (/\b(recap|summary|what do we know|narrator|clues so far)\b/.test(t)) return { kind: 'recap' };
   if (who && /\b(talk|speak|question|interview|interrogate|see|bring|call|put|switch|go to|back to)\b/.test(t)) return { kind: 'switch', id: who.id };
   if (who && g.active === null) return { kind: 'switch', id: who.id };
+  if (who && t.split(' ').length <= 6 && /\b(first|second|third|1st|2nd|3rd)\b/.test(t) && /\b(suspect|one)\b/.test(t)) return { kind: 'switch', id: who.id };
   return { kind: 'say' };
 }
 

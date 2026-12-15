@@ -21,6 +21,7 @@ export interface SessionDeps {
   logReplies?: boolean;
 }
 
+const FALLBACK = 'The line crackles... say that again?';
 const MAX_PROMPT_CHARS = 500;
 const MAX_TURNS = 150;
 const MAX_CALL_MS = 20 * 60_000;
@@ -167,11 +168,17 @@ export class CallSession {
     let n = 0;
     const t0 = this.promptAt;
     const src = typeof content === 'function' ? content(ac.signal) : typeof content === 'string' ? (async function* () { for (const w of content.split(/(?<=\s)/)) yield w; })() : content;
-    for await (const tok of src) {
+    try {
+      for await (const tok of src) {
+        if (ac.signal.aborted) return out;
+        out += tok;
+        if (++n === 1 && typeof content === 'function' && t0) this.d.log?.('reply_start', { call: this.callRef, voice: voiceKey, latency_ms: Date.now() - t0 });
+        this.d.send({ type: 'text', token: tok, last: false });
+      }
+    } catch (e) {
       if (ac.signal.aborted) return out;
-      out += tok;
-      if (++n === 1 && typeof content === 'function' && t0) this.d.log?.('reply_start', { call: this.callRef, voice: voiceKey, latency_ms: Date.now() - t0 });
-      this.d.send({ type: 'text', token: tok, last: false });
+      this.d.log?.('reply_error', { call: this.callRef, err: e instanceof Error ? e.name : 'unknown' });
+      if (!out) { out = FALLBACK; this.d.send({ type: 'text', token: out, last: false }); }
     }
     if (!ac.signal.aborted) this.d.send({ type: 'text', token: '', last: true });
     this.d.log?.('reply_done', { call: this.callRef, voice: voiceKey, tokens: n, aborted: ac.signal.aborted, ...(this.d.logReplies ? { text: out } : {}) });
