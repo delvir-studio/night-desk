@@ -3,19 +3,25 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import { WebSocketServer } from 'ws';
 import { loadCase, type CaseFile } from './engine.js';
 import { MockAdapter, type LlmAdapter } from './llm.js';
+import { AnthropicAdapter, selectProvider } from './anthropic.js';
+import { CLOSED_TWIML, MinuteCap } from './cap.js';
+import { join } from 'node:path';
 import { MAX_MESSAGE_BYTES } from './protocol.js';
 import { CallSession } from './session.js';
 import { makeSessionToken, validateTwilioSignature } from './signature.js';
 import { loadVoices, type VoiceMap } from './voices.js';
 
 export interface ServerConfig {
-  publicUrl: string; authToken?: string; dev: boolean; llm?: LlmAdapter; kase?: CaseFile; voices?: VoiceMap;
+  publicUrl: string; authToken?: string; dev: boolean; llm?: LlmAdapter; cap?: MinuteCap; kase?: CaseFile; voices?: VoiceMap;
   maxCallsPerMinute?: number; salt?: string;
 }
 
 export function configFromEnv(env = process.env): ServerConfig {
   const dev = env.NODE_ENV === 'development';
   const cfg: ServerConfig = { publicUrl: (env.PUBLIC_URL ?? '').replace(/\/$/, ''), authToken: env.TWILIO_AUTH_TOKEN, dev, salt: env.HASH_SALT };
+  if (selectProvider(env) === 'anthropic') cfg.llm = new AnthropicAdapter({ apiKey: env.ANTHROPIC_API_KEY });
+  const capMin = Number(env.DAILY_MINUTE_CAP ?? 60);
+  cfg.cap = new MinuteCap(Number.isFinite(capMin) && capMin >= 0 ? capMin : 60, join(env.DATA_DIR ?? 'data', 'minutes.json'));
   if (!dev && (!cfg.authToken || !cfg.publicUrl)) throw new Error('TWILIO_AUTH_TOKEN and PUBLIC_URL are required unless NODE_ENV=development');
   return cfg;
 }
@@ -34,6 +40,7 @@ export function buildServer(cfg: ServerConfig): FastifyInstance {
   const kase = cfg.kase ?? loadCase();
   const voices = cfg.voices ?? loadVoices();
   const llm = cfg.llm ?? new MockAdapter();
+  const cap = cfg.cap ?? new MinuteCap(60);
   const secret = cfg.authToken ?? 'dev-secret';
   const log = (msg: string, ctx: Record<string, unknown> = {}) => console.log(JSON.stringify({ msg, ...ctx }));
   const hits = new Map<string, number[]>();
@@ -54,6 +61,7 @@ export function buildServer(cfg: ServerConfig): FastifyInstance {
         return reply.code(403).send('forbidden');
       }
     }
+    if (cap.exceeded()) { log('daily_cap_reached'); return reply.type('text/xml').send(CLOSED_TWIML); }
     const callSid = String(params.CallSid ?? '').slice(0, 64);
     if (!/^CA[0-9a-f]{32}$/i.test(callSid) && !cfg.dev) return reply.code(400).send('bad request');
     const who = createHash('sha256').update((cfg.salt ?? '') + String(params.From ?? '')).digest('hex').slice(0, 16);
@@ -73,6 +81,8 @@ export function buildServer(cfg: ServerConfig): FastifyInstance {
   app.server.on('upgrade', (req, socket, head) => {
     if (!req.url?.startsWith('/relay')) { socket.destroy(); return; }
     wss.handleUpgrade(req, socket, head, (ws) => {
+      const startedAt = Date.now();
+      ws.on('close', () => cap.addSeconds((Date.now() - startedAt) / 1000));
       const session = new CallSession({
         send: (m) => { if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(m)); },
         close: () => ws.close(),

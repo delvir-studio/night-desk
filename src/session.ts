@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import {
-  accuse, applyInterrupt, buildSystemPrompt, createGame, findSuspect, greeting, planTurn, recap,
+  accuse, applyInterrupt, buildSystemParts, createGame, findSuspect, greeting, planTurn, recap,
   routeUtterance, suspectByDigit, switchTo, type CaseFile, type Game, type TurnPlan,
 } from './engine.js';
 import type { ChatMessage, LlmAdapter } from './llm.js';
@@ -128,7 +128,8 @@ export class CallSession {
   }
 
   private stream(hist: ChatMessage[], plan: TurnPlan, signal: AbortSignal): AsyncIterable<string> {
-    const messages: ChatMessage[] = [{ role: 'system', content: buildSystemPrompt(this.game, plan) }, ...hist];
+    const parts = buildSystemParts(this.game, plan);
+    const messages: ChatMessage[] = [{ role: 'system', content: parts.stable }, { role: 'system', content: parts.turn }, ...hist];
     return this.d.llm.generate(messages, { plan, maxTokens: 120, signal });
   }
 

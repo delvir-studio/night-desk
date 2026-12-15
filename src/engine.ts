@@ -152,13 +152,21 @@ export function accuse(g: Game, id: string): Verdict {
   return g.verdict;
 }
 
-export function buildSystemPrompt(g: Game, plan: TurnPlan): string {
+/** Stable persona + case file (cacheable) and per-turn state, kept apart so providers can cache the first. */
+export function buildSystemParts(g: Game, plan: TurnPlan): { stable: string; turn: string } {
   const s = g.kase.suspects.find((x) => x.id === plan.suspectId)!;
-  return [
-    `You play ${s.name} in a 1940s detective mystery. ${s.personality}`,
-    `Case: ${g.kase.setting} Victim: ${g.kase.victim}.`,
-    `Alibi: ${s.alibi} Secret (never volunteer unless mood is cracked): ${s.secret} Tells: ${s.tells.join('; ')}.`,
-    `Mood now: ${plan.mood}, composure ${plan.composure}/100.${plan.interrupted ? ' The detective just cut you off; react.' : ''}`,
-    'Reply in at most 3 short spoken sentences, no stage directions.',
-  ].join('\n');
+  return {
+    stable: [
+      `You play ${s.name} in a 1940s detective mystery. ${s.personality}`,
+      `Case: ${g.kase.setting} Victim: ${g.kase.victim}.`,
+      `Alibi: ${s.alibi} Secret (never volunteer unless mood is cracked): ${s.secret} Tells: ${s.tells.join('; ')}.`,
+      'Reply in 1 to 3 short spoken sentences. Plain speech only: no stage directions, no markdown, no lists.',
+    ].join('\n'),
+    turn: `Mood now: ${plan.mood}, composure ${plan.composure}/100.${plan.interrupted ? ' The detective just cut you off; react.' : ''}`,
+  };
+}
+
+export function buildSystemPrompt(g: Game, plan: TurnPlan): string {
+  const p = buildSystemParts(g, plan);
+  return `${p.stable}\n${p.turn}`;
 }

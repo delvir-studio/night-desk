@@ -23,10 +23,22 @@ Point the Twilio number's voice webhook (HTTP POST) at `PUBLIC_URL/voice`. The w
 
 Optional: `VOICES_JSON` overrides the voice map (keys `narrator`, `ines`, `rufus`, `odette`; each `{ttsProvider, voice, ttsLanguage}`). See `docs/conversation-relay-notes.md` for how voice switching works.
 
+## Environment
+| Variable | Purpose |
+| --- | --- |
+| `LLM_PROVIDER` | `anthropic` or `mock`. Defaults to `mock` whenever `ANTHROPIC_API_KEY` is unset. |
+| `ANTHROPIC_API_KEY` | Read only from the environment. Copy `.env.example`. |
+| `DAILY_MINUTE_CAP` | Global voice minutes per UTC day (default 60). Past it, new calls hear "The Night Desk is closed for tonight. Call back tomorrow." and are hung up. |
+| `DATA_DIR` | Where the minute counter JSON lives (default `data/`, gitignored). |
+
+Replies use `claude-haiku-5-5` through the official SDK: streamed, thinking off at low effort, 400-token cap, 8 s timeout, one retry. The case file is prompt-cached. On a refusal or API error the suspect says "The line crackles... say that again?" and only the error type is logged.
+
+Cost: about $0.40 per 5-minute call, mostly Twilio voice minutes; the model share is small.
+
 ## Layout
 - `src/protocol.ts` message parsing/validation; `src/signature.ts` webhook signature and session token
 - `src/engine.ts` case engine (composure, trust, clues, routing, verdict); `cases/halcyon-room.json` the case
-- `src/llm.ts` `LlmAdapter` interface (`generate(messages, opts)` returns an async iterable of tokens) and a deterministic mock; plug in any provider by implementing it
+- `src/anthropic.ts` streaming adapter and provider selection; `src/cap.ts` daily minute cap; `src/llm.ts` `LlmAdapter` interface (`generate(messages, opts)` returns an async iterable of tokens) and a deterministic mock; plug in any provider by implementing it
 - `src/session.ts` per-call state and streaming; `src/server.ts` HTTP + WebSocket; `src/sim.ts` simulator
 
 ## Safety
