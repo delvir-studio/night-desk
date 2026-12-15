@@ -53,6 +53,9 @@ describe('routing', () => {
     const g = mk();
     expect(routeUtterance(g, 'Let me talk to Rufus')).toEqual({ kind: 'switch', id: 'rufus' });
     expect(routeUtterance(g, 'I want to speak with Miss Marsh')).toEqual({ kind: 'switch', id: 'odette' });
+    expect(routeUtterance(g, 'what happened')).toEqual({ kind: 'briefing' });
+    expect(routeUtterance(g, 'the case')).toEqual({ kind: 'briefing' });
+    expect(routeUtterance(g, 'help')).toEqual({ kind: 'briefing' });
     expect(suspectByDigit(g, '1')?.id).toBe('ines');
     expect(suspectByDigit(g, '4')).toBeNull();
   });

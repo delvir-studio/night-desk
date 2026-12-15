@@ -73,6 +73,7 @@ describe('websocket call', () => {
     const voices = msgs.filter((m) => m.type === 'language').map((m) => m.voice);
     expect(voices).toEqual(['en-US-Journey-D', 'en-US-Journey-F', 'en-US-Journey-D']);
     const text = msgs.filter((m) => m.type === 'text').map((m) => m.token).join('');
+    expect(text).toContain('Say a name, or press one, two or three');
     expect(text).toContain('Let me finish');
     expect(text).toContain('Case closed');
     expect(msgs.some((m) => m.type === 'end')).toBe(true);

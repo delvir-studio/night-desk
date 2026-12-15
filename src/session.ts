@@ -79,7 +79,7 @@ export class CallSession {
     }
     this.ready = true;
     this.d.log?.('ws_setup_accepted', { call: this.callRef });
-    await this.speak('narrator', `${this.d.kase.narratorIntro} ${this.d.kase.narratorHelp}`);
+    await this.speak('narrator', this.d.kase.narratorIntro);
   }
 
   private limited(): string | null {
@@ -112,6 +112,7 @@ export class CallSession {
         return;
       }
       case 'accuse-unknown': await this.speak('narrator', 'Accuse who? Name Ines Calloway, Rufus Baptiste, or Odette Marsh.'); return;
+      case 'briefing': await this.speak('narrator', `${this.game.kase.narratorBriefing} ${this.game.kase.narratorHelp}`); return;
       case 'recap': await this.speak('narrator', `${this.game.kase.narratorHelp} ${recap(g)}`); return;
       case 'switch': await this.enterSuspect(r.id); return;
       case 'say': break;

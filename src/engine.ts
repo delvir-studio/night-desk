@@ -10,7 +10,7 @@ export interface SuspectDef {
 }
 export interface CaseFile {
   id: string; title: string; victim: string; setting: string; culprit: string;
-  narratorIntro: string; narratorHelp: string; verdictWin: string; verdictLose: string;
+  narratorIntro: string; narratorBriefing: string; narratorHelp: string; verdictWin: string; verdictLose: string;
   clues: Clue[]; suspects: SuspectDef[];
 }
 
@@ -41,7 +41,7 @@ export interface TurnPlan { suspectId: string; mood: Mood; clueId?: string; scri
 export interface Verdict { correct: boolean; accused: string; text: string; cluesFound: number }
 export type Route =
   | { kind: 'switch'; id: string } | { kind: 'accuse'; id: string } | { kind: 'accuse-unknown' }
-  | { kind: 'recap' } | { kind: 'say' };
+  | { kind: 'recap' } | { kind: 'briefing' } | { kind: 'say' };
 
 export function createGame(kase: CaseFile): Game {
   const state: Record<string, SuspectState> = {};
@@ -72,6 +72,7 @@ export function routeUtterance(g: Game, text: string): Route {
   if (/\baccus|\bi charge\b|\b(killer|murderer|culprit) is\b|\bit was\b.*\bwho (did|killed)\b/.test(t) || /\bit was\b/.test(t) && who && /\b(did it|killed|done it)\b/.test(t)) {
     return who ? { kind: 'accuse', id: who.id } : { kind: 'accuse-unknown' };
   }
+  if (t.split(' ').length <= 6 && /\b(the case|what happened|help)\b/.test(t)) return { kind: 'briefing' };
   if (/\b(recap|summary|what do we know|narrator|clues so far)\b/.test(t)) return { kind: 'recap' };
   if (who && /\b(talk|speak|question|interview|interrogate|see|bring|call|put|switch|go to|back to)\b/.test(t)) return { kind: 'switch', id: who.id };
   if (who && g.active === null) return { kind: 'switch', id: who.id };

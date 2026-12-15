@@ -4,8 +4,9 @@
   "victim": "Desmond Vael, owner of the Halcyon Room supper club",
   "setting": "A rainy November night in 1946. The Halcyon Room is closing. Desmond Vael was found slumped at his desk in the locked upstairs office at a quarter past midnight, a glass of rye beside him laced with sleeping powder.",
   "culprit": "odette",
-  "narratorIntro": "Night Desk. You've reached the agency after hours, and that means trouble. Tonight: Desmond Vael, owner of the Halcyon Room supper club, found dead at his desk in a locked upstairs office. The rye at his elbow was laced with sleeping powder. Three people had a key or a reason. Ines Calloway, the singer. Rufus Baptiste, the bandleader. Odette Marsh, the bookkeeper.",
-  "narratorHelp": "Say, let me talk to, and a name. Or press 1 for Ines, 2 for Rufus, 3 for Odette. Interrupt them and they get rattled. Press at the right moment and they crack. When you're sure, say, I accuse, and a name.",
+  "narratorIntro": "Night Desk. Desmond Vael is dead, and his rye was dosed. Three suspects. Say a name, or press one, two or three.",
+"narratorBriefing": "1946. Desmond Vael, dead in his locked office, sleeping powder in his rye. Ines the singer, Rufus the bandleader, Odette the bookkeeper. One of them did it.",
+  "narratorHelp": "Say a name, or press one, two or three. To finish, say I accuse, and a name.",
   "verdictWin": "Odette Marsh. The ledger pages, the ink on her cuff, the key she swore she never touched. She cut Vael's rye with sleeping powder to buy an hour to burn the books he had found out about. The police are on their way up the back stairs. Good work, detective. Case closed.",
   "verdictLose": "Wrong chair, detective. {name} walks out into the rain, and the real killer, Odette Marsh the bookkeeper, slips away with the burned ledger. The case goes cold. Call back tomorrow night and try again.",
   "clues": [
