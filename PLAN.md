@@ -2,6 +2,9 @@
 
 Source: twilio.devpost.com/rules, read in Chrome 2026-12-14.
 
+## Identity
+- Every account and form for this entry: team@delvir.co (Devpost team571, Twilio AC4bae…52fa). Number +1 848-217-4529.
+
 ## Key rules
 - Deadline 2027-01-25 5:00 PM PT. Judging 02-04 to 02-16. Winners 02-19.
 - Prizes: Track 1 (Voice AI Agent) and Track 2 (Voice-First NPC), each $7,500 / $3,000; 6 honorable mentions at $1,500. One prize per project.
