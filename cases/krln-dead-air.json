@@ -1,0 +1,270 @@
+{
+  "id": "krln-dead-air",
+  "title": "Dead Air at Station KRLN",
+  "victim": "Carter Bell, host of the Midnight Mystery Hour on KRLN radio",
+  "setting": "A hot August night in 1948. Station KRLN went silent at 11:58 during the live broadcast. Carter Bell was found in Studio B, a live wire wound through his microphone stand.",
+  "culprit": "theo",
+  "narratorIntro": "Night Desk. Carter Bell, radio host, died on air and the station went silent. Three suspects. Say a name, or press one, two or three.",
+  "narratorBriefing": "1948. Carter Bell, radio host, electrocuted at his microphone, the broadcast cut dead. Vivian the announcer, Theo the engineer, Dolores the sponsor's agent. One of them did it.",
+  "narratorHelp": "Say a name, or press one, two or three. To finish, say I accuse, and a name.",
+  "verdictWin": "Theo Marchetti. Solder burns on his fingers, a coil of cloth cable carried into the studio, and a threat to expose his bootleg discs. He rigged the microphone stand to silence Bell before midnight. Good work, detective. Case closed.",
+  "verdictLose": "Wrong chair, detective. {name} walks out into the heat, and the real killer, Theo Marchetti the engineer, goes back to the board and keeps pressing his bootleg discs. The case goes cold. Call back tomorrow night and try again.",
+  "clues": [
+    {
+      "id": "silence",
+      "text": "The broadcast went dead at 11:58 because the circuit was shorted on purpose."
+    },
+    {
+      "id": "cable",
+      "text": "The wire on the microphone stand is cloth-braided spare stock kept only in the engineering closet."
+    },
+    {
+      "id": "coil",
+      "text": "Vivian saw Theo carry a coil of cloth cable into Studio B at 11:40."
+    },
+    {
+      "id": "threat",
+      "text": "At 11:15 Bell told Dolores he would name the man in the engineering closet on air."
+    },
+    {
+      "id": "solder",
+      "text": "Theo has fresh solder burns on his fingertips."
+    }
+  ],
+  "suspects": [
+    {
+      "id": "vivian",
+      "name": "Vivian Hale",
+      "aliases": [
+        "vivian",
+        "hale",
+        "announcer",
+        "miss hale"
+      ],
+      "voice": "vivian",
+      "personality": "Velvety radio announcer. Poised, performing, brittle when the cameras, or the questions, turn on her.",
+      "alibi": "Says she was in the control booth reading station breaks until the silence.",
+      "secret": "She saw Theo carry cable into Studio B and kept quiet because Theo knows about her old contract fraud.",
+      "tells": [
+        "clears her throat when she lies",
+        "drops into her radio voice when afraid"
+      ],
+      "interrupt": {
+        "composure": -18,
+        "trust": -3,
+        "style": "flustered"
+      },
+      "crack": {
+        "keywords": [
+          "theo",
+          "cable",
+          "coil",
+          "studio",
+          "saw",
+          "carry",
+          "carried"
+        ],
+        "composureBelow": 50,
+        "reveals": "coil"
+      },
+      "freeClues": [
+        {
+          "keywords": [
+            "broadcast",
+            "silence",
+            "dead",
+            "circuit",
+            "air"
+          ],
+          "clue": "silence"
+        }
+      ],
+      "lines": {
+        "greet": [
+          "Good evening, detective. You have the voice for radio. Shall we begin?"
+        ],
+        "steady": [
+          "I read my station breaks and never left the booth.",
+          "Carter had enemies, darling, but I was never one.",
+          "You flatter yourself, detective."
+        ],
+        "rattled": [
+          "That is, I mean, that is not what I, one moment.",
+          "You are making me lose my place."
+        ],
+        "clammed": [
+          "I have no further comment.",
+          "This is the end of my segment."
+        ],
+        "slip": [
+          "The line went dead at two minutes to midnight. Not a crackle, just gone."
+        ],
+        "interrupted": [
+          "I was speaking! Dead air is bad enough without you adding to it."
+        ],
+        "deflect": [
+          "Theo? Theo fixes the board. He is in and out of every room all night."
+        ],
+        "cracked": "Oh, all right! At twenty to twelve I saw Theo carry a coil of cloth cable into Studio B. I thought it was a repair. I kept quiet because he knows about my old contract fraud."
+      }
+    },
+    {
+      "id": "theo",
+      "name": "Theo Marchetti",
+      "aliases": [
+        "theo",
+        "marchetti",
+        "engineer",
+        "sound engineer",
+        "mister marchetti"
+      ],
+      "voice": "theo",
+      "personality": "Wiry, easygoing sound engineer. Friendly, jokes to deflect, goes quiet and exact when cornered.",
+      "alibi": "Says he was at the master board in the engine room when the line went dead.",
+      "secret": "He pressed bootleg discs in the engineering closet; Bell found out. Theo rigged the mic stand with spare cable.",
+      "tells": [
+        "rubs his fingertips when he lies",
+        "jokes more when he is scared"
+      ],
+      "interrupt": {
+        "composure": -6,
+        "trust": -10,
+        "style": "cold"
+      },
+      "crack": {
+        "keywords": [
+          "solder",
+          "burn",
+          "burns",
+          "fingers",
+          "fingertips",
+          "coil",
+          "cable",
+          "closet",
+          "discs"
+        ],
+        "composureBelow": 45,
+        "reveals": "solder"
+      },
+      "freeClues": [
+        {
+          "keywords": [
+            "broadcast",
+            "circuit",
+            "silence",
+            "board",
+            "dead"
+          ],
+          "clue": "silence"
+        }
+      ],
+      "lines": {
+        "greet": [
+          "Evening, detective. Mind the cables. This place is held together with tape and prayer."
+        ],
+        "steady": [
+          "I was at the board the whole time. The meters never lie.",
+          "Carter and I got along. He liked how I made him sound.",
+          "Nothing to see here, chief."
+        ],
+        "rattled": [
+          "Funny question. I mean, what's the angle there?",
+          "Easy, chief, I'm just the guy who plugs things in."
+        ],
+        "clammed": [
+          "I'm not saying another word.",
+          "Call my union rep."
+        ],
+        "slip": [
+          "The circuit shorted at two to midnight. That doesn't happen by accident, and that's all I'll say."
+        ],
+        "interrupted": [
+          "Whoa, hold your horses, I wasn't done!"
+        ],
+        "deflect": [
+          "Burns? I solder all day. Occupational hazard, chief."
+        ],
+        "cracked": "Okay, okay! Carter found my bootleg discs in the closet and swore he'd name me on air. I carried the cable into Studio B and rigged the stand. I only wanted him off the air, not dead."
+      }
+    },
+    {
+      "id": "dolores",
+      "name": "Dolores Finch",
+      "aliases": [
+        "dolores",
+        "finch",
+        "sponsor",
+        "agent",
+        "miss finch"
+      ],
+      "voice": "dolores",
+      "personality": "Brisk, glossy ad agency agent. Charming, controlling, watches the clock and the room.",
+      "alibi": "Says she was in the lobby with the sponsor's telegram from eleven until the silence.",
+      "secret": "Bell told her he would name the man in the closet on air. She never repeated it, fearing the sponsor would pull the show.",
+      "tells": [
+        "checks her watch when she lies",
+        "speaks in slogans when pressed"
+      ],
+      "interrupt": {
+        "composure": -10,
+        "trust": -14,
+        "style": "cold"
+      },
+      "crack": {
+        "keywords": [
+          "closet",
+          "threat",
+          "threatened",
+          "eleven",
+          "fifteen",
+          "named",
+          "name",
+          "air",
+          "bell told"
+        ],
+        "composureBelow": 40,
+        "reveals": "threat"
+      },
+      "freeClues": [
+        {
+          "keywords": [
+            "wire",
+            "cable",
+            "stand",
+            "microphone",
+            "stock"
+          ],
+          "clue": "cable"
+        }
+      ],
+      "lines": {
+        "greet": [
+          "Detective. Time is money, and this station has run out of both."
+        ],
+        "steady": [
+          "I was in the lobby with a telegram. Check the front desk log.",
+          "Carter was my best property. Why would I kill him?",
+          "Any questions should go through my office."
+        ],
+        "rattled": [
+          "I don't, that's, put it in writing.",
+          "You're making this awkward, detective."
+        ],
+        "clammed": [
+          "No comment.",
+          "Our lawyers will be in touch."
+        ],
+        "slip": [
+          "The wire on that stand was the old cloth-braided stock. We don't use it in the studios, only the closet has it."
+        ],
+        "interrupted": [
+          "Excuse me! Kindly wait for the end of the message."
+        ],
+        "deflect": [
+          "The closet? I am an ad woman, detective. I sell soap, not wire."
+        ],
+        "cracked": "Fine. At a quarter past eleven Carter told me he would name the man in the engineering closet on air. I didn't know who. I said nothing so the sponsor wouldn't pull the show."
+      }
+    }
+  ]
+}

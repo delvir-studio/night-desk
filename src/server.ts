@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { WebSocketServer } from 'ws';
-import { loadCase, type CaseFile } from './engine.js';
+import { loadTodaysCase } from './cases.js';
+import type { CaseFile } from './engine.js';
 import { MockAdapter, type LlmAdapter } from './llm.js';
 import { AnthropicAdapter, selectProvider } from './anthropic.js';
 import { CLOSED_TWIML, MinuteCap } from './cap.js';
@@ -37,7 +38,6 @@ export function buildTwiml(wsUrl: string, token: string, v: { ttsProvider: strin
 
 export function buildServer(cfg: ServerConfig): FastifyInstance {
   const app = Fastify({ logger: false, bodyLimit: 64 * 1024 });
-  const kase = cfg.kase ?? loadCase();
   const voices = cfg.voices ?? loadVoices();
   const llm = cfg.llm ?? new MockAdapter();
   const cap = cfg.cap ?? new MinuteCap(60);
@@ -83,7 +83,8 @@ export function buildServer(cfg: ServerConfig): FastifyInstance {
     if (!req.url?.startsWith('/relay') || (!cfg.dev && !cfg.authToken)) { log('ws_upgrade_rejected', { reason: !req.url?.startsWith('/relay') ? 'bad_path' : 'unconfigured' }); socket.destroy(); return; }
     wss.handleUpgrade(req, socket, head, (ws) => {
       const startedAt = Date.now();
-      log('ws_open');
+      const kase = cfg.kase ?? loadTodaysCase();
+      log('ws_open', { case: kase.id });
       ws.on('close', (code) => { const sec = (Date.now() - startedAt) / 1000; cap.addSeconds(sec); log('ws_close', { call: session.callRef, code, duration_s: Math.round(sec * 10) / 10 }); });
       const session = new CallSession({
         send: (m) => { if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(m)); },

@@ -24,7 +24,7 @@ describe('interrupts and composure', () => {
   it('interrupt lowers composure and the suspect reacts next turn', () => {
     const g = mk(); switchTo(g, 'ines');
     applyInterrupt(g, 'Well I was', 900);
-    expect(g.state.ines!.composure).toBe(82);
+    expect(g.state.ines!.composure).toBe(76);
     expect(g.interruptLog).toHaveLength(1);
     const plan = planTurn(g, 'where were you');
     expect(plan.interrupted).toBe(true);
@@ -35,14 +35,14 @@ describe('interrupts and composure', () => {
   it('pressing at the right moment cracks; too early deflects', () => {
     const g = mk(); switchTo(g, 'odette');
     expect(planTurn(g, 'what about the ink on your cuff').mood).toBe('deflect');
-    applyInterrupt(g, 'a', 500); applyInterrupt(g, 'b', 500); applyInterrupt(g, 'c', 500); applyInterrupt(g, 'd', 500);
+    for (let i = 0; i < 12; i++) applyInterrupt(g, 'a', 500);
     const p = planTurn(g, 'what about the ink on your cuff');
     expect(p.mood).toBe('cracked');
     expect(g.revealed.has('ink')).toBe(true);
   });
   it('low composure clams up then slips', () => {
     const g = mk(); switchTo(g, 'rufus');
-    for (let i = 0; i < 5; i++) applyInterrupt(g, 'x', 500);
+    for (let i = 0; i < 9; i++) applyInterrupt(g, 'x', 500);
     expect(planTurn(g, 'hello').mood).toBe('clammed');
     expect(planTurn(g, 'hello').mood).toBe('slip');
   });

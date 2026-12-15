@@ -1,0 +1,264 @@
+{
+  "id": "standard-last-edition",
+  "title": "Last Edition at the Morning Standard",
+  "victim": "Warren Pike, night editor of the Los Angeles Morning Standard",
+  "setting": "A foggy March night in 1947. The Morning Standard is a minute from the final edition. Warren Pike was found at the foot of the pressroom stairs at one o'clock, his front-page exposé missing from the press.",
+  "culprit": "gus",
+  "narratorIntro": "Night Desk. Warren Pike, newspaper editor, lies dead below the pressroom stairs. Three suspects. Say a name, or press one, two or three.",
+  "narratorBriefing": "1947. Warren Pike, editor, dead below the pressroom stairs, his exposé pulled from the press. Gus the pressman, Lorna the crime reporter, Mabel the proofreader. One of them did it.",
+  "narratorHelp": "Say a name, or press one, two or three. To finish, say I accuse, and a name.",
+  "verdictWin": "Gus Dellacroix. Press oil on the dead man's collar, an envelope from a man in a camel coat, and the only key to the plate vault. Gus smashed the exposé plate for a councilman's cash and pushed Pike down the stairs when he found out. Good work, detective. Case closed.",
+  "verdictLose": "Wrong chair, detective. {name} walks out into the fog, and the real killer, Gus Dellacroix the pressman, runs the next edition with a blank front page. The case goes cold. Call back tomorrow night and try again.",
+  "clues": [
+    {
+      "id": "stairs",
+      "text": "Pike was struck from behind at the top of the stairs, then fell."
+    },
+    {
+      "id": "plate",
+      "text": "The exposé plate was smashed at 1:30 and a blank one set on the press."
+    },
+    {
+      "id": "vault",
+      "text": "Only the pressman and the night editor held keys to the plate vault."
+    },
+    {
+      "id": "envelope",
+      "text": "Lorna saw Gus take a fat envelope from a man in a camel coat at the loading dock at midnight."
+    },
+    {
+      "id": "oil",
+      "text": "Fresh press oil is on Pike's collar and on the stair rail, and Gus has it on his sleeve."
+    }
+  ],
+  "suspects": [
+    {
+      "id": "gus",
+      "name": "Gus Dellacroix",
+      "aliases": [
+        "gus",
+        "dellacroix",
+        "pressman",
+        "mister dellacroix"
+      ],
+      "voice": "gus",
+      "personality": "Broad, gruff pressman. Proud of his machines, short-tempered, distrusts reporters.",
+      "alibi": "Says he was on the press floor from midnight, running the final edition.",
+      "secret": "A councilman paid him to destroy the exposé plate. Pike caught him at the vault and Gus shoved him down the stairs.",
+      "tells": [
+        "wipes his hands on a rag when he lies",
+        "gets louder and slower when cornered"
+      ],
+      "interrupt": {
+        "composure": -6,
+        "trust": -12,
+        "style": "angry"
+      },
+      "crack": {
+        "keywords": [
+          "oil",
+          "sleeve",
+          "collar",
+          "rail",
+          "envelope",
+          "councilman",
+          "camel",
+          "dock"
+        ],
+        "composureBelow": 45,
+        "reveals": "oil"
+      },
+      "freeClues": [
+        {
+          "keywords": [
+            "vault",
+            "key",
+            "keys",
+            "plate",
+            "press"
+          ],
+          "clue": "vault"
+        }
+      ],
+      "lines": {
+        "greet": [
+          "Make it quick, pal. The presses don't wait for nobody."
+        ],
+        "steady": [
+          "I was on the floor all night. Ask the crew.",
+          "Pike was a pain, but a fair pain. I had no beef with him.",
+          "You're chasing the wrong shadow, friend."
+        ],
+        "rattled": [
+          "What's that supposed to mean? I, look, I was at the press.",
+          "Easy with the questions. My hands are full here."
+        ],
+        "clammed": [
+          "I got nothing to say.",
+          "Talk to the foreman."
+        ],
+        "slip": [
+          "Fine! Only the editor and me had keys to the vault. That's no crime."
+        ],
+        "interrupted": [
+          "Hey! Don't talk over me, pal."
+        ],
+        "deflect": [
+          "Oil? I work with oil all night. Everything on this floor is greasy."
+        ],
+        "cracked": "All right! A fella in a camel coat paid me at the dock to ruin the plate. Pike caught me at the vault. We argued at the top of the stairs, and I shoved him. I never meant for him to fall."
+      }
+    },
+    {
+      "id": "lorna",
+      "name": "Lorna Vance",
+      "aliases": [
+        "lorna",
+        "vance",
+        "reporter",
+        "crime reporter",
+        "miss vance"
+      ],
+      "voice": "lorna",
+      "personality": "Sharp-tongued crime reporter. Quick, sarcastic, nervous when pressed for sources.",
+      "alibi": "Says she was typing at her desk upstairs from midnight until the scream.",
+      "secret": "She was feeding Pike the exposé tips and saw Gus take an envelope at the dock. She fears the councilman.",
+      "tells": [
+        "lights a cigarette she does not smoke",
+        "talks faster when she lies"
+      ],
+      "interrupt": {
+        "composure": -20,
+        "trust": -2,
+        "style": "flustered"
+      },
+      "crack": {
+        "keywords": [
+          "dock",
+          "envelope",
+          "midnight",
+          "camel",
+          "councilman",
+          "gus",
+          "saw"
+        ],
+        "composureBelow": 50,
+        "reveals": "envelope"
+      },
+      "freeClues": [
+        {
+          "keywords": [
+            "stairs",
+            "fall",
+            "fell",
+            "heard",
+            "scream"
+          ],
+          "clue": "stairs"
+        }
+      ],
+      "lines": {
+        "greet": [
+          "Detective. If you want a quote, you'll have to earn it."
+        ],
+        "steady": [
+          "I was at my typewriter. Ask anybody on the third floor.",
+          "Warren and I fought over commas, not murder.",
+          "Nice theory. Print it when you can prove it."
+        ],
+        "rattled": [
+          "Wait, slow down, I can't, that's not what I said.",
+          "You're twisting my words, and I know twisting."
+        ],
+        "clammed": [
+          "No comment.",
+          "I'm done talking."
+        ],
+        "slip": [
+          "I heard him tumble down those stairs. A heavy fall, then nothing. Happy?"
+        ],
+        "interrupted": [
+          "Hold on, I was mid-sentence! Do you always interrupt your sources?"
+        ],
+        "deflect": [
+          "The dock? I never go near the dock. Too much damp for my shoes."
+        ],
+        "cracked": "Okay! I slipped out for air at midnight and saw Gus take a fat envelope from a man in a camel coat at the loading dock. I was scared, so I kept quiet. Pike died for that plate."
+      }
+    },
+    {
+      "id": "mabel",
+      "name": "Mabel Quill",
+      "aliases": [
+        "mabel",
+        "quill",
+        "proofreader",
+        "miss quill"
+      ],
+      "voice": "mabel",
+      "personality": "Prim, watchful proofreader. Dry, patient, notices everything, hates raised voices.",
+      "alibi": "Says she was proofing the late edition in the copy room until one.",
+      "secret": "She has the editor's spare vault key and lent it to nobody, but she saw the vault door ajar at 1:20.",
+      "tells": [
+        "adjusts her glasses when she lies",
+        "answers in whole sentences when afraid"
+      ],
+      "interrupt": {
+        "composure": -8,
+        "trust": -10,
+        "style": "cold"
+      },
+      "crack": {
+        "keywords": [
+          "vault",
+          "key",
+          "keys",
+          "door",
+          "ajar",
+          "spare"
+        ],
+        "composureBelow": 40,
+        "reveals": "vault"
+      },
+      "freeClues": [
+        {
+          "keywords": [
+            "plate",
+            "press",
+            "blank",
+            "smashed"
+          ],
+          "clue": "plate"
+        }
+      ],
+      "lines": {
+        "greet": [
+          "Good evening, detective. Please keep your voice low. I am proofreading."
+        ],
+        "steady": [
+          "I was in the copy room. The proofs have my initials.",
+          "Mr. Pike was exacting, which I respected.",
+          "I am afraid I cannot help you there."
+        ],
+        "rattled": [
+          "I, that is, I would rather not say.",
+          "That is not how I remember the hour."
+        ],
+        "clammed": [
+          "I have said all I will say.",
+          "Good night, detective."
+        ],
+        "slip": [
+          "The plate for the front page was smashed at half past one, and a blank set in its place. I do read what crosses my desk."
+        ],
+        "interrupted": [
+          "Please do not interrupt. It is rude, and it ruins my concentration."
+        ],
+        "deflect": [
+          "The vault? That is the pressman's concern, not a proofreader's."
+        ],
+        "cracked": "Very well. Only Gus and the editor have vault keys, and I saw the vault door ajar at twenty past one with Gus's rag on the latch. I should have said so sooner."
+      }
+    }
+  ]
+}

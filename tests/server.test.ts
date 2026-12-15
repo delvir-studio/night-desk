@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
 import { buildServer } from '../src/server.js';
+import { loadCase } from '../src/engine.js';
 import { computeTwilioSignature, makeSessionToken, validateTwilioSignature, verifySessionToken } from '../src/signature.js';
 
 const TOKEN = 'test-token';
@@ -53,7 +54,7 @@ describe('POST /voice', () => {
 
 describe('websocket call', () => {
   it('streams narrator intro, switches voice, handles interrupt and verdict', async () => {
-    app = buildServer({ publicUrl: '', dev: true });
+    app = buildServer({ publicUrl: '', dev: true, kase: loadCase() });
     await app.listen({ port: 0, host: '127.0.0.1' });
     const port = (app.server.address() as { port: number }).port;
     const ws = new WebSocket(`ws://127.0.0.1:${port}/relay`);

@@ -7,6 +7,12 @@ export const DEFAULT_VOICES: VoiceMap = {
   ines: { ttsProvider: 'Google', voice: 'en-US-Journey-F', ttsLanguage: 'en-US' },
   rufus: { ttsProvider: 'Google', voice: 'en-US-Journey-O', ttsLanguage: 'en-US' },
   odette: { ttsProvider: 'Google', voice: 'en-US-Neural2-C', ttsLanguage: 'en-US' },
+  gus: { ttsProvider: 'Google', voice: 'en-US-Neural2-D', ttsLanguage: 'en-US' },
+  lorna: { ttsProvider: 'Google', voice: 'en-US-Neural2-F', ttsLanguage: 'en-US' },
+  mabel: { ttsProvider: 'Google', voice: 'en-US-Neural2-H', ttsLanguage: 'en-US' },
+  vivian: { ttsProvider: 'Google', voice: 'en-US-Neural2-G', ttsLanguage: 'en-US' },
+  theo: { ttsProvider: 'Google', voice: 'en-US-Neural2-J', ttsLanguage: 'en-US' },
+  dolores: { ttsProvider: 'Google', voice: 'en-US-Neural2-E', ttsLanguage: 'en-US' },
 };
 
 export function loadVoices(json = process.env.VOICES_JSON): VoiceMap {
