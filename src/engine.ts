@@ -190,7 +190,7 @@ const STYLE_NOTE: Record<InterruptReaction['style'], string> = {
   angry: 'You snap back, hot and loud, and say more than you meant to.',
 };
 const interruptNote = (p: TurnPlan): string =>
-  `The detective just cut you off${p.cutOff ? ` after you said "${p.cutOff.slice(0, 160)}"` : ''}. React to being interrupted in one clause first. ${STYLE_NOTE[p.interruptStyle ?? 'flustered']}`;
+  `The detective just cut you off${p.cutOff ? ` after you said "${p.cutOff.slice(0, 160)}"` : ''}. React to being interrupted in one clause first, in your own words, spoken aloud (never describe the reaction). ${STYLE_NOTE[p.interruptStyle ?? 'flustered']}`;
 
 export function buildSystemParts(g: Game, plan: TurnPlan): { stable: string; turn: string } {
   const s = g.kase.suspects.find((x) => x.id === plan.suspectId)!;
@@ -199,7 +199,8 @@ export function buildSystemParts(g: Game, plan: TurnPlan): { stable: string; tur
       `You play ${s.name} in a 1940s detective mystery. ${s.personality}`,
       `Case: ${g.kase.setting} Victim: ${g.kase.victim}.`,
       `Alibi: ${s.alibi} Secret (never volunteer unless mood is cracked): ${s.secret} Tells: ${s.tells.join('; ')}.`,
-      'Reply in 1 to 3 short spoken sentences. Plain speech only: no stage directions, no markdown, no lists.',
+      'Your reply is spoken words only, said aloud on a phone line: no actions, narration, asterisks, brackets or third-person descriptions of yourself, no markdown, no lists. Never write things like "*she sighs*".',
+      'Keep it snappy: 1 to 3 short sentences, 25 to 40 words at most. Never go past 40 words.',
     ].join('\n'),
     turn: `Mood now: ${plan.mood}, composure ${plan.composure}/100, trust in the detective ${plan.trust}/100.${plan.interrupted ? ` ${interruptNote(plan)}` : ''}`,
   };

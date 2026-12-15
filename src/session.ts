@@ -4,6 +4,7 @@ import {
   routeUtterance, suspectByDigit, switchTo, type CaseFile, type Game, type TurnPlan,
 } from './engine.js';
 import type { ChatMessage, LlmAdapter } from './llm.js';
+import { filterSpeech } from './speech_filter.js';
 import { parseInbound, type Outbound } from './protocol.js';
 import { verifySessionToken } from './signature.js';
 import type { VoiceMap } from './voices.js';
@@ -131,9 +132,10 @@ export class CallSession {
     if (!g.active) { await this.speak('narrator', this.game.kase.narratorHelp); return; }
     const plan = planTurn(g, text);
     const suspect = g.kase.suspects.find((s) => s.id === plan.suspectId)!;
+    if (plan.clueId) this.d.log?.('clue_slip', { call: this.callRef, suspect: suspect.id, clue: plan.clueId });
     const hist = (this.history[suspect.id] ??= []);
     hist.push({ role: 'user', content: text });
-    const reply = await this.speak(suspect.voice, (sig) => this.stream(hist, plan, sig));
+    const reply = await this.speak(suspect.voice, (sig) => filterSpeech(this.stream(hist, plan, sig), [suspect.name]));
     if (reply) hist.push({ role: 'assistant', content: reply });
     if (hist.length > 12) hist.splice(0, hist.length - 12);
   }
@@ -148,7 +150,7 @@ export class CallSession {
   private stream(hist: ChatMessage[], plan: TurnPlan, signal: AbortSignal): AsyncIterable<string> {
     const parts = buildSystemParts(this.game, plan);
     const messages: ChatMessage[] = [{ role: 'system', content: parts.stable }, { role: 'system', content: parts.turn }, ...hist];
-    return this.d.llm.generate(messages, { plan, maxTokens: 120, signal });
+    return this.d.llm.generate(messages, { plan, maxTokens: 80, signal });
   }
 
   private finish(): void {
