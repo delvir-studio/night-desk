@@ -8,7 +8,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && rm -rf dist/cases && cp -r cases dist/cases",
     "start": "node dist/src/index.js",
     "dev": "NODE_ENV=development tsx src/index.ts",
     "sim": "NODE_ENV=development tsx src/sim.ts",
