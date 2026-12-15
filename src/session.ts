@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import {
-  accuse, applyInterrupt, buildSystemParts, createGame, findSuspect, greeting, planTurn, recap,
+  accuse, applyInterrupt, interruptReaction, truncateAssistantTurn, buildSystemParts, createGame, findSuspect, greeting, planTurn, recap,
   routeUtterance, suspectByDigit, switchTo, type CaseFile, type Game, type TurnPlan,
 } from './engine.js';
 import type { ChatMessage, LlmAdapter } from './llm.js';
@@ -58,7 +58,7 @@ export class CallSession {
     if (m.type === 'setup') return this.onSetup(m);
     if (!this.ready || this.game.over) return;
     switch (m.type) {
-      case 'interrupt': this.d.log?.('interrupt', { call: this.callRef, ms: m.durationUntilInterruptMs }); applyInterrupt(this.game, m.utteranceUntilInterrupt, m.durationUntilInterruptMs); return;
+      case 'interrupt': this.onInterrupt(m.utteranceUntilInterrupt, m.durationUntilInterruptMs); return;
       case 'dtmf': {
         const s = suspectByDigit(this.game, m.digit);
         if (s) await this.enterSuspect(s.id);
@@ -70,6 +70,16 @@ export class CallSession {
     }
   }
 
+  private onInterrupt(spoken: string, ms: number): void {
+    this.d.log?.('interrupt', { call: this.callRef, ms });
+    const id = this.game.active;
+    const st = applyInterrupt(this.game, spoken, ms);
+    if (!id || !st) return;
+    const hist = this.history[id];
+    if (hist) truncateAssistantTurn(hist, spoken);
+    this.d.log?.('interrupt_reaction', { call: this.callRef, suspect: id, style: interruptReaction(this.game, id).style, composure: st.composure, trust: st.trust, interrupts: st.interrupts });
+  }
+
   private async onSetup(m: Extract<ReturnType<typeof parseInbound>, { type: 'setup' }>): Promise<void> {
     this.callRef = createHash('sha256').update(m.callSid).digest('hex').slice(0, 10);
     if (!this.d.dev && !(this.d.secret && verifySessionToken(this.d.secret, m.callSid, m.customParameters.token))) {
@@ -78,7 +88,7 @@ export class CallSession {
       return;
     }
     this.ready = true;
-    this.d.log?.('ws_setup_accepted', { call: this.callRef });
+    this.d.log?.('ws_setup_accepted', { call: this.callRef, case: this.d.kase.id });
     await this.speak('narrator', this.d.kase.narratorIntro);
   }
 
@@ -111,7 +121,7 @@ export class CallSession {
         this.finish();
         return;
       }
-      case 'accuse-unknown': await this.speak('narrator', 'Accuse who? Name Ines Calloway, Rufus Baptiste, or Odette Marsh.'); return;
+      case 'accuse-unknown': await this.speak('narrator', `Accuse who? Name ${this.game.kase.suspects.map((x) => x.name).join(', ').replace(/, ([^,]*)$/, ', or $1')}.`); return;
       case 'briefing': await this.speak('narrator', `${this.game.kase.narratorBriefing} ${this.game.kase.narratorHelp}`); return;
       case 'recap': await this.speak('narrator', `${this.game.kase.narratorHelp} ${recap(g)}`); return;
       case 'switch': await this.enterSuspect(r.id); return;

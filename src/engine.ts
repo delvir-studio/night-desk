@@ -1,9 +1,12 @@
 import { readFileSync } from 'node:fs';
 
+export interface InterruptReaction { composure: number; trust: number; style: 'flustered' | 'cold' | 'angry' }
+export const DEFAULT_INTERRUPT: InterruptReaction = { composure: -15, trust: 0, style: 'flustered' };
 export interface Clue { id: string; text: string }
 export interface SuspectDef {
   id: string; name: string; aliases: string[]; voice: string; personality: string; alibi: string;
   secret: string; tells: string[];
+  interrupt?: InterruptReaction;
   crack: { keywords: string[]; composureBelow: number; reveals: string };
   freeClues: { keywords: string[]; clue: string }[];
   lines: { greet: string[]; steady: string[]; rattled: string[]; clammed: string[]; slip: string[]; interrupted: string[]; deflect: string[]; cracked: string };
@@ -21,6 +24,7 @@ export function validateCase(c: CaseFile): CaseFile {
   for (const s of c.suspects) {
     if (!ids.has(s.crack.reveals)) throw new Error(`unknown clue ${s.crack.reveals}`);
     for (const f of s.freeClues) if (!ids.has(f.clue)) throw new Error(`unknown clue ${f.clue}`);
+    if (s.interrupt && !(['flustered', 'cold', 'angry'] as string[]).includes(s.interrupt.style)) throw new Error(`bad interrupt style for ${s.id}`);
   }
   return c;
 }
@@ -30,14 +34,14 @@ export function loadCase(file = 'halcyon-room.json'): CaseFile {
   return validateCase(JSON.parse(readFileSync(url, 'utf8')) as CaseFile);
 }
 
-export interface SuspectState { composure: number; trust: number; revealed: Set<string>; cracked: boolean; pendingInterrupt: string | null; turns: number; interrupts: number }
+export interface SuspectState { composure: number; trust: number; revealed: Set<string>; cracked: boolean; pendingInterrupt: string | null; cutOff: string; turns: number; interrupts: number }
 export interface Game {
   kase: CaseFile; active: string | null; over: boolean; verdict?: Verdict;
   state: Record<string, SuspectState>; revealed: Set<string>;
   interruptLog: { suspectId: string; utterance: string; durationMs: number }[];
 }
 export type Mood = 'steady' | 'rattled' | 'clammed' | 'slip' | 'interrupted' | 'deflect' | 'cracked';
-export interface TurnPlan { suspectId: string; mood: Mood; clueId?: string; scriptLine: string; interrupted: boolean; composure: number }
+export interface TurnPlan { suspectId: string; mood: Mood; clueId?: string; scriptLine: string; interrupted: boolean; cutOff?: string; composure: number; trust: number; interruptStyle?: InterruptReaction['style'] }
 export interface Verdict { correct: boolean; accused: string; text: string; cluesFound: number }
 export type Route =
   | { kind: 'switch'; id: string } | { kind: 'accuse'; id: string } | { kind: 'accuse-unknown' }
@@ -45,7 +49,7 @@ export type Route =
 
 export function createGame(kase: CaseFile): Game {
   const state: Record<string, SuspectState> = {};
-  for (const s of kase.suspects) state[s.id] = { composure: 100, trust: 50, revealed: new Set(), cracked: false, pendingInterrupt: null, turns: 0, interrupts: 0 };
+  for (const s of kase.suspects) state[s.id] = { composure: 100, trust: 50, revealed: new Set(), cracked: false, pendingInterrupt: null, cutOff: '', turns: 0, interrupts: 0 };
   return { kase, active: null, over: false, state, revealed: new Set(), interruptLog: [] };
 }
 
@@ -81,14 +85,33 @@ export function routeUtterance(g: Game, text: string): Route {
 
 export function switchTo(g: Game, id: string): void { g.active = id; }
 
+export function interruptReaction(g: Game, id: string): InterruptReaction {
+  return { ...DEFAULT_INTERRUPT, ...(g.kase.suspects.find((x) => x.id === id)?.interrupt ?? {}) };
+}
+
+/** Caller barged in on the active suspect: apply the per-suspect deltas and arm a one-shot reaction. */
 export function applyInterrupt(g: Game, utterance: string, durationMs: number): SuspectState | null {
   if (!g.active) return null;
   const st = g.state[g.active]!;
-  st.composure = clamp(st.composure - (durationMs < 2000 ? 18 : 12));
+  const r = interruptReaction(g, g.active);
+  const quick = durationMs < 2000 ? 1.2 : 1;
+  st.composure = clamp(st.composure + Math.round(r.composure * quick));
+  st.trust = clamp(st.trust + r.trust);
   st.interrupts += 1;
-  st.pendingInterrupt = utterance;
+  st.pendingInterrupt = utterance || '(cut off before a word)';
+  st.cutOff = utterance;
   g.interruptLog.push({ suspectId: g.active, utterance, durationMs });
   return st;
+}
+
+/** Replace the last assistant turn with only what the caller actually heard. */
+export function truncateAssistantTurn<T extends { role: string; content: string }>(hist: T[], spoken: string): void {
+  for (let i = hist.length - 1; i >= 0; i--) {
+    if (hist[i]!.role !== 'assistant') continue;
+    const t = spoken.trim();
+    if (t) hist[i]!.content = `${t}--`; else hist.splice(i, 1);
+    return;
+  }
 }
 
 const POLITE = ['please', 'thank you', 'thanks', 'sorry', 'kindly', 'appreciate'];
@@ -106,8 +129,12 @@ export function planTurn(g: Game, text: string): TurnPlan {
   if (has(t, HOSTILE)) { st.trust = clamp(st.trust - 8); st.composure = clamp(st.composure - 5); }
   const n = st.turns++;
   const interrupted = st.pendingInterrupt !== null;
-  st.pendingInterrupt = null;
-  const mk = (mood: Mood, line: string, clueId?: string): TurnPlan => ({ suspectId: s.id, mood, scriptLine: line, clueId, interrupted, composure: st.composure });
+  const cutOff = st.cutOff;
+  st.pendingInterrupt = null; st.cutOff = '';
+  const mk = (mood: Mood, line: string, clueId?: string): TurnPlan => ({
+    suspectId: s.id, mood, scriptLine: line, clueId, interrupted, composure: st.composure, trust: st.trust,
+    ...(interrupted ? { cutOff, interruptStyle: interruptReaction(g, s.id).style } : {}),
+  });
 
   const pressing = has(t, s.crack.keywords);
   if (pressing && !st.cracked) {
@@ -156,6 +183,14 @@ export function accuse(g: Game, id: string): Verdict {
 }
 
 /** Stable persona + case file (cacheable) and per-turn state, kept apart so providers can cache the first. */
+const STYLE_NOTE: Record<InterruptReaction['style'], string> = {
+  flustered: 'You lose your thread, speak faster and let a detail slip.',
+  cold: 'You go icy and clipped, offended at the rudeness, and give less.',
+  angry: 'You snap back, hot and loud, and say more than you meant to.',
+};
+const interruptNote = (p: TurnPlan): string =>
+  `The detective just cut you off${p.cutOff ? ` after you said "${p.cutOff.slice(0, 160)}"` : ''}. React to being interrupted in one clause first. ${STYLE_NOTE[p.interruptStyle ?? 'flustered']}`;
+
 export function buildSystemParts(g: Game, plan: TurnPlan): { stable: string; turn: string } {
   const s = g.kase.suspects.find((x) => x.id === plan.suspectId)!;
   return {
@@ -165,7 +200,7 @@ export function buildSystemParts(g: Game, plan: TurnPlan): { stable: string; tur
       `Alibi: ${s.alibi} Secret (never volunteer unless mood is cracked): ${s.secret} Tells: ${s.tells.join('; ')}.`,
       'Reply in 1 to 3 short spoken sentences. Plain speech only: no stage directions, no markdown, no lists.',
     ].join('\n'),
-    turn: `Mood now: ${plan.mood}, composure ${plan.composure}/100.${plan.interrupted ? ' The detective just cut you off; react.' : ''}`,
+    turn: `Mood now: ${plan.mood}, composure ${plan.composure}/100, trust in the detective ${plan.trust}/100.${plan.interrupted ? ` ${interruptNote(plan)}` : ''}`,
   };
 }
 
