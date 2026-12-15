@@ -174,7 +174,7 @@ export function planTurn(g: Game, text: string): TurnPlan {
 export function greeting(g: Game, id: string): string | null {
   const s = g.kase.suspects.find((x) => x.id === id)!;
   const n = (g.visits[id] = (g.visits[id] ?? 0) + 1);
-  return n === 1 ? pick(s.lines.greet, 0) : (s.returnLines[n - 2] ?? null);
+  return n === 1 ? pick(s.lines.greet, 0) : (s.returnLines[(n - 2) % s.returnLines.length] ?? null);
 }
 
 export function recap(g: Game): string {

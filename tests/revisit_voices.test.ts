@@ -6,14 +6,14 @@ import { listCaseFiles } from '../src/cases.js';
 import { DEFAULT_VOICES, VOICE_GENDERS } from '../src/voices.js';
 
 describe('return visits', () => {
-  it('first visit greets, later visits use distinct returnLines, then stay silent', () => {
+  it('first visit greets, later visits use distinct returnLines, then cycle instead of going silent', () => {
     const g = createGame(loadCase('halcyon-room.json'));
     const s = g.kase.suspects[0]!;
     const seen = [greeting(g, s.id)];
     for (let i = 0; i < s.returnLines.length; i++) seen.push(greeting(g, s.id));
     expect(seen[0]).toBe(s.lines.greet[0]);
     expect(new Set(seen).size).toBe(seen.length);
-    expect(greeting(g, s.id)).toBeNull();
+    expect(greeting(g, s.id)).toBe(s.returnLines[0]);
   });
   it('session: pressing 1 twice does not replay the greeting', async () => {
     const sent: string[] = [];
