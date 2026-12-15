@@ -18,7 +18,7 @@ Source: twilio.devpost.com/rules, read in Chrome 2026-12-14.
 
 ## Blockers (owner decisions)
 1. Trial cannot run the build or the judging: no Conversation Relay, the 30-day trial ends before judging, and trial numbers only talk to verified caller IDs. The account must be upgraded, which needs a payment method. $25 promo covers about 1 number + a few hundred minutes.
-2. Public repo: the current GitHub account is a personal handle (identity-separation rule). Build private there, move to a Delvir-named GitHub org before submission.
+2. Public repo: DONE 2026-12-15, moved to Delvirllc/twilio-voice (private). Flip to public at submission (owner OK).
 3. YouTube: public video needs a Delvir-branded channel.
 4. AI model: needs an API (free tier or paid).
 5. Hosting: existing droplet, no new spend.

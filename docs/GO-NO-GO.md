@@ -6,7 +6,7 @@ Evidence: docs/QA.md. 73/73 tests, 0 npm audit findings, gitleaks clean on 23 co
 
 ## Open items needing a human
 1. Listen to the six new suspect voices (two new cases). Nobody has heard them on a real call; the voice map is verified in tests only. Call +1 848-217-4529 with CASE_ID set, or use a day each case comes up.
-2. Public repo: move from the current GitHub account to a Delvir GitHub org, then make it public with the MIT LICENSE (required by the rules). Confirm the repo has no personal handle before the move (grep is clean today).
+2. Public repo: moved to Delvirllc/twilio-voice 2026-12-15 (private). Make public at submission time, MIT LICENSE present.
 3. YouTube: create the Delvir-branded channel; upload the under-3-minute video (DEMO_SCRIPT.md is ready).
 4. Twilio $25 credit form: DONE 2026-12-14 (submitted; watch team@delvir.co for the Devpost credits email).
 5. Model named in README and DEVPOST: decided (hackathon write-up exception, owner 2026-12-14); the phone line itself never says it.
