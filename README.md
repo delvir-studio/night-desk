@@ -4,6 +4,11 @@ A phone mystery. Call a 1940s detective agency, hear the case from a narrator, t
 
 Built on Twilio Conversation Relay. Node 22, TypeScript, `fastify`, `ws`.
 
+## Architecture
+![Night Desk architecture](docs/architecture.svg)
+
+See `docs/architecture.svg` (PNG export: `docs/architecture.png`).
+
 ## Setup
 ```
 npm install

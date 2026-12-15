@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 800" width="1280" height="800" font-family="Helvetica, Arial, sans-serif">
+  <title>Night Desk architecture</title>
+  <desc>A caller dials a Twilio number. Twilio posts to /voice, receives TwiML with ConversationRelay, then opens a WebSocket to /relay. The session and case engine streams replies from a Haiku adapter and switches the voice per suspect.</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#d9a441"/></marker>
+    <marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#8a8f98"/></marker>
+  </defs>
+  <rect width="1280" height="800" fill="#0f1115"/>
+  <text x="40" y="52" fill="#f2e8d0" font-size="28" font-weight="700" letter-spacing="1">NIGHT DESK</text>
+  <text x="40" y="78" fill="#8a8f98" font-size="15">A phone mystery over Twilio Conversation Relay. Request path, live call path, and what runs inside the server.</text>
+
+  <!-- Telephony -->
+  <rect x="40" y="110" width="1200" height="150" rx="10" fill="#161a21" stroke="#2b313b"/>
+  <text x="58" y="136" fill="#d9a441" font-size="13" font-weight="700" letter-spacing="2">TELEPHONY</text>
+
+  <rect x="70" y="156" width="200" height="82" rx="8" fill="#1d222b" stroke="#d9a441"/>
+  <text x="170" y="190" fill="#f2e8d0" font-size="18" font-weight="700" text-anchor="middle">Caller</text>
+  <text x="170" y="212" fill="#a9afb8" font-size="13" text-anchor="middle">speaks, interrupts, presses 1 2 3</text>
+
+  <rect x="350" y="156" width="230" height="82" rx="8" fill="#1d222b" stroke="#d9a441"/>
+  <text x="465" y="190" fill="#f2e8d0" font-size="18" font-weight="700" text-anchor="middle">Twilio number</text>
+  <text x="465" y="212" fill="#a9afb8" font-size="13" text-anchor="middle">+1 848-217-4529</text>
+
+  <rect x="660" y="156" width="540" height="82" rx="8" fill="#1d222b" stroke="#d9a441"/>
+  <text x="930" y="184" fill="#f2e8d0" font-size="18" font-weight="700" text-anchor="middle">ConversationRelay</text>
+  <text x="930" y="206" fill="#a9afb8" font-size="13" text-anchor="middle">speech to text, text to speech, keypad digits, barge-in detection</text>
+  <text x="930" y="225" fill="#a9afb8" font-size="13" text-anchor="middle">the voice is chosen per message</text>
+
+  <line x1="270" y1="197" x2="348" y2="197" stroke="#d9a441" stroke-width="2" marker-end="url(#a)" marker-start="url(#a)"/>
+  <line x1="580" y1="197" x2="658" y2="197" stroke="#d9a441" stroke-width="2" marker-end="url(#a)" marker-start="url(#a)"/>
+  <text x="309" y="188" fill="#8a8f98" font-size="11" text-anchor="middle">audio</text>
+
+  <!-- Arrows into server -->
+    <text x="480" y="270" fill="#f2e8d0" font-size="13" font-weight="700">1. POST /voice</text>
+  <text x="480" y="288" fill="#a9afb8" font-size="12">call starts, TwiML returned</text>
+
+    <text x="940" y="270" fill="#f2e8d0" font-size="13" font-weight="700">2. WebSocket /relay</text>
+  <text x="940" y="288" fill="#a9afb8" font-size="12">setup, prompt, interrupt, dtmf in</text>
+  <text x="940" y="304" fill="#a9afb8" font-size="12">text tokens, language, end out</text>
+
+  <!-- Server -->
+  <rect x="40" y="316" width="1200" height="454" rx="10" fill="#12151b" stroke="#2b313b"/>
+  <text x="905" y="338" text-anchor="end" fill="#d9a441" font-size="13" font-weight="700" letter-spacing="2">SERVER: Node 22, TypeScript, Fastify, ws, behind TLS</text>
+
+  <!-- /voice -->
+  <rect x="70" y="360" width="340" height="160" rx="8" fill="#1d222b" stroke="#3a4250"/>
+  <text x="90" y="388" fill="#f2e8d0" font-size="16" font-weight="700">POST /voice</text>
+  <text x="90" y="412" fill="#c9ced6" font-size="13">Signature check (X-Twilio-Signature)</text>
+  <text x="90" y="432" fill="#c9ced6" font-size="13">Daily minute cap check</text>
+  <text x="90" y="452" fill="#c9ced6" font-size="13">Signed session token for the socket</text>
+  <text x="90" y="472" fill="#c9ced6" font-size="13">TwiML: Connect, ConversationRelay</text>
+  <text x="90" y="492" fill="#c9ced6" font-size="13">Closed for tonight: say so and hang up</text>
+
+  <!-- /relay entry -->
+  <rect x="500" y="360" width="720" height="62" rx="8" fill="#1d222b" stroke="#3a4250"/>
+  <text x="520" y="386" fill="#f2e8d0" font-size="16" font-weight="700">WebSocket /relay</text>
+  <text x="520" y="408" fill="#c9ced6" font-size="13">Token and size checks, message parsing, one session per call, call and turn limits</text>
+
+  <!-- Engine -->
+  <rect x="500" y="440" width="350" height="190" rx="8" fill="#1d222b" stroke="#d9a441"/>
+  <text x="520" y="468" fill="#f2e8d0" font-size="16" font-weight="700">Session and case engine</text>
+  <text x="520" y="492" fill="#c9ced6" font-size="13">Composure and trust per suspect</text>
+  <text x="520" y="512" fill="#c9ced6" font-size="13">Clues: free, cracked, slipped</text>
+  <text x="520" y="532" fill="#c9ced6" font-size="13">Interrupt handling: cut-off reply is</text>
+  <text x="520" y="550" fill="#c9ced6" font-size="13">trimmed, suspect reacts to barge-in</text>
+  <text x="520" y="570" fill="#c9ced6" font-size="13">Routing: name, digit, or accusation</text>
+  <text x="520" y="590" fill="#c9ced6" font-size="13">Daily case: Los Angeles date picks</text>
+  <text x="520" y="608" fill="#c9ced6" font-size="13">one of the case files</text>
+
+  <!-- LLM adapter -->
+  <rect x="890" y="440" width="330" height="190" rx="8" fill="#1d222b" stroke="#d9a441"/>
+  <text x="910" y="468" fill="#f2e8d0" font-size="16" font-weight="700">Haiku streaming adapter</text>
+  <text x="910" y="492" fill="#c9ced6" font-size="13">Case file cached as a prompt prefix</text>
+  <text x="910" y="512" fill="#c9ced6" font-size="13">Tokens streamed to the caller as</text>
+  <text x="910" y="530" fill="#c9ced6" font-size="13">they arrive, first one in ~0.5 s</text>
+  <text x="910" y="550" fill="#c9ced6" font-size="13">Low effort, 400 token cap, 8 s timeout</text>
+  <text x="910" y="570" fill="#c9ced6" font-size="13">One retry, then an in-character</text>
+  <text x="910" y="588" fill="#c9ced6" font-size="13">"line crackles" fallback</text>
+
+  <line x1="850" y1="535" x2="888" y2="535" stroke="#d9a441" stroke-width="2" marker-end="url(#a)" marker-start="url(#a)"/>
+  
+  <!-- Voice switch -->
+  <rect x="70" y="540" width="340" height="90" rx="8" fill="#1d222b" stroke="#3a4250"/>
+  <text x="90" y="568" fill="#f2e8d0" font-size="16" font-weight="700">Mid-call voice switching</text>
+  <text x="90" y="592" fill="#c9ced6" font-size="13">One language message with the suspect's</text>
+  <text x="90" y="610" fill="#c9ced6" font-size="13">voice before their first token</text>
+  <path d="M500 590 L412 590" stroke="#8a8f98" stroke-width="1.5" fill="none" stroke-dasharray="5 4" marker-end="url(#g)"/>
+
+  <!-- cap -->
+  <rect x="70" y="650" width="340" height="96" rx="8" fill="#1d222b" stroke="#3a4250"/>
+  <text x="90" y="678" fill="#f2e8d0" font-size="16" font-weight="700">Daily minute cap</text>
+  <text x="90" y="702" fill="#c9ced6" font-size="13">Global voice minutes per UTC day,</text>
+  <text x="90" y="720" fill="#c9ced6" font-size="13">kept in memory and a small file</text>
+  
+  <!-- logs -->
+  <rect x="500" y="650" width="720" height="96" rx="8" fill="#1d222b" stroke="#3a4250"/>
+  <text x="520" y="678" fill="#f2e8d0" font-size="16" font-weight="700">Structured logs (JSON lines)</text>
+  <text x="520" y="702" fill="#c9ced6" font-size="13">ws_open, suspect_switch, prompt, reply_start with latency_ms, reply_done, interrupt, interrupt_reaction, ws_close</text>
+  <text x="520" y="722" fill="#c9ced6" font-size="13">Callers are never logged by number. Reply text is off by default.</text>
+  <path d="M675 630 L675 648" stroke="#8a8f98" stroke-width="1.5" fill="none" stroke-dasharray="5 4" marker-end="url(#g)"/>
+
+  <path d="M465 238 L465 300 L240 300 L240 358" stroke="#d9a441" stroke-width="2" fill="none" marker-end="url(#a)"/>
+  <path d="M930 238 L930 358" stroke="#d9a441" stroke-width="2" fill="none" marker-end="url(#a)" marker-start="url(#a)"/>
+  <path d="M675 422 L675 438" stroke="#d9a441" stroke-width="2" fill="none" marker-end="url(#a)"/>
+  <path d="M70 698 L54 698 L54 440 L68 440" stroke="#8a8f98" stroke-width="1.5" fill="none" stroke-dasharray="5 4" marker-end="url(#g)"/>
+  <text x="640" y="788" fill="#6b717b" font-size="12" text-anchor="middle">Night Desk, MIT licensed</text>
+</svg>
