@@ -9,150 +9,166 @@
    "aborted": false
   },
   {
-   "t": 14.26,
+   "t": 12.38,
    "who": "event",
    "event": "suspect_switch",
    "to": "ines"
   },
   {
-   "t": 14.26,
+   "t": 12.38,
    "who": "Ines Calloway",
    "text": "Well, well. A detective with a voice like gravel. Ask your questions, darling, but make them good ones.",
    "aborted": false
   },
   {
-   "t": 15.1,
-   "end": 15.2,
+   "t": 23.2,
+   "end": 25.3,
    "who": "caller",
    "text": "Where were you at eleven forty last night?"
   },
   {
-   "t": 23.2,
-   "end": 25.7,
+   "t": 27.82,
+   "who": "Ines Calloway",
+   "text": "Right there on the Halcyon stage at 11:40, singing \"Blue Harbor Rain\" under the hot spotlight. A hundred people watched me do it, darling.",
+   "aborted": false
+  },
+  {
+   "t": 38.3,
+   "end": 40.1,
    "who": "caller",
    "text": "Let me talk to Rufus Baptiste."
   },
   {
-   "t": 28.3,
-   "who": "Ines Calloway",
-   "text": "Darling, at 11:40 I was under a spotlight, singing to a room full of people. Ask any of them. Every one of them was watching me, not Desmond.",
-   "aborted": false
-  },
-  {
-   "t": 41.6,
-   "end": 43.5,
-   "who": "caller",
-   "text": "Rufus, did anyone owe you money?"
-  },
-  {
-   "t": 45.18,
+   "t": 42.06,
    "who": "event",
    "event": "suspect_switch",
    "to": "rufus"
   },
   {
-   "t": 45.18,
+   "t": 42.06,
    "who": "Rufus Baptiste",
    "text": "Make it quick, friend. I've got a band to pay and a tuba player passed out in the coat check.",
    "aborted": false
   },
   {
-   "t": 47.3,
-   "end": 48.4,
+   "t": 50.0,
+   "end": 52.2,
    "who": "caller",
-   "text": "Tell me everything about that night, start to finish."
+   "text": "Rufus, did anyone owe you money?"
   },
   {
-   "t": 52.1,
-   "end": 56.5,
-   "who": "caller",
-   "text": "Stop. Answer the question."
-  },
-  {
-   "t": 54.86,
+   "t": 54.36,
    "who": "Rufus Baptiste",
-   "text": "\"Ruffles\" ain't my name, pal. Who's this? And why you ringing me at this hour?",
+   "text": "Nobody owes me a dime, kid, I'm the one who does the owing. Why, you hear something? I was up on the bandstand till midnight, same as the boys can tell you.",
    "aborted": false
   },
   {
-   "t": 55.71,
-   "who": "event",
-   "event": "interrupt_reaction",
-   "suspect": "rufus",
-   "style": "angry",
-   "composure": 88,
-   "trust": 40,
-   "interrupts": 1
-  },
-  {
-   "t": 57.44,
-   "who": "Rufus Baptiste",
-   "text": "Don't you cut me off again, pal! Who said I owed anybody? You got a ledger, or are you just guessing? Ask me something straight.",
-   "aborted": false
-  },
-  {
-   "t": 69.7,
-   "end": 71.2,
-   "who": "caller",
-   "text": "Did you hear Desmond yelling about the books?"
-  },
-  {
-   "t": 71.28,
+   "t": 70.58,
    "who": "event",
    "event": "suspect_switch",
    "to": "ines"
   },
   {
-   "t": 71.28,
+   "t": 70.58,
    "who": "Ines Calloway",
    "text": "Back again, darling? I do hope you brought better questions.",
    "aborted": false
   },
   {
-   "t": 75.4,
-   "end": 80.3,
+   "t": 74.5,
+   "end": 78.0,
    "who": "caller",
-   "text": "I accuse Odette Marsh."
+   "text": "Tell me everything about that night, start to finish."
   },
   {
-   "t": 82.61,
+   "t": 78.86,
    "who": "Ines Calloway",
-   "text": "Start to finish? Sweetheart, that's a long song for one night. I was on at eleven, sang my set, and never left the stage until midnight. The rest is for the police to dig out, not me.",
-   "aborted": false
+   "text": "Well, the rain started around ten, and the room was packed with the late cr",
+   "aborted": true
   },
   {
-   "t": 94.33,
+   "t": 79.05,
    "who": "event",
    "event": "interrupt_reaction",
    "suspect": "ines",
    "style": "flustered",
-   "composure": 80,
+   "composure": 76,
    "trust": 48,
    "interrupts": 1
   },
   {
-   "t": 95.8,
+   "t": 80.44,
    "who": "Ines Calloway",
-   "text": "Fine, I'm sorry, my nerves are shot tonight. I stayed on that stage until the last note. Then I went to the dressing room, and that's where I stayed. I didn't see Desmond. I didn't go near that office. Your cold tone",
+   "text": "Oh, you want the whole sorry show, do you? Well, I opened at eleven, sang my set, and never once left the stage till midnight. Then the police came and wrecked my evening, the poor dears. And I just can't stand the thought of Desmond",
    "aborted": false
   },
   {
-   "t": 120.13,
+   "t": 86.3,
+   "end": 88.7,
+   "who": "caller",
+   "text": "Stop. Answer the question."
+  },
+  {
+   "t": 88.78,
+   "who": "event",
+   "event": "interrupt_reaction",
+   "suspect": "ines",
+   "style": "flustered",
+   "composure": 56,
+   "trust": 46,
+   "interrupts": 2
+  },
+  {
+   "t": 89.39,
+   "who": "Ines Calloway",
+   "text": "Stop? Fine, but my thread's gone clean out of my head now. I was",
+   "aborted": true
+  },
+  {
+   "t": 89.4,
+   "who": "event",
+   "event": "interrupt_reaction",
+   "suspect": "ines",
+   "style": "flustered",
+   "composure": 32,
+   "trust": 44,
+   "interrupts": 3
+  },
+  {
+   "t": 91.08,
+   "who": "Ines Calloway",
+   "text": "Fine, fine. I was on stage from eleven until midnight, and then I went straight to the dressing room. I didn't go near Desmond's office, not once.",
+   "aborted": false
+  },
+  {
+   "t": 103.1,
+   "end": 105.5,
+   "who": "caller",
+   "text": "Did you hear Desmond yelling about the books?"
+  },
+  {
+   "t": 107.27,
    "who": "event",
    "event": "clue_slip",
    "suspect": "ines",
    "clue": "argument"
   },
   {
-   "t": 120.71,
+   "t": 107.63,
    "who": "Ines Calloway",
-   "text": "I heard Desmond yelling about the books, around twenty to twelve. I don't know what had him so worked up. Desmond yelled at everyone.",
+   "text": "Yes, I heard Desmond yelling about the books, around twenty to twelve, right through the wall while I was waiting in the wings.",
    "aborted": false
   },
   {
-   "t": 136.02,
+   "t": 120.4,
+   "end": 122.9,
+   "who": "caller",
+   "text": "I accuse Odette Marsh."
+  },
+  {
+   "t": 124.81,
    "who": "Narrator",
-   "text": "Odette Marsh. Her cuff had ink and ash on it. She had a key to the office. She put sleeping powder in Vael's drink so she could burn the books he had found out about. The police are coming. Good work, detective. Case closed.",
+   "text": "You got it, detective. Odette Marsh did it. Her cuff had ink and ash on it. She had a key to the office. She put sleeping powder in Vael's drink so she could burn the books he had found out about. The police are coming. Good work, detective. Case closed.",
    "aborted": false
   }
  ]
