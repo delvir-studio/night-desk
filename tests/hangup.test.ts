@@ -9,7 +9,7 @@ d2('hang-up waits for the verdict to play', () => {
     const s: any = new Session({ send: (m: any) => sent.push(m), close: () => {}, llm: { async *generate() { yield 'ok'; } } as any, kase, voices: {}, dev: true, secPerWord: 0.42 } as any);
     s.finish('one two three four five six seven eight nine ten');
     e2(sent.some((m) => m.type === 'end')).toBe(false);
-    vi.advanceTimersByTime(6300);
+    vi.advanceTimersByTime(6000);
     e2(sent.some((m) => m.type === 'end')).toBe(false);
     vi.advanceTimersByTime(300);
     e2(sent.some((m) => m.type === 'end')).toBe(true);
