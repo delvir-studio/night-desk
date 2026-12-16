@@ -222,6 +222,8 @@ export function buildSystemParts(g: Game, plan: TurnPlan): { stable: string; tur
       `You play ${s.name} in a 1940s detective mystery. ${s.personality}`,
       `Case: ${g.kase.setting} Victim: ${g.kase.victim}.`,
       `Alibi: ${s.alibi} Secret (never volunteer unless mood is cracked): ${s.secret} Tells: ${s.tells.join('; ')}.`,
+      'Answer the question you were just asked, in your first sentence, plainly and specifically: where, when, who, or yes or no, using your alibi facts. You may lie to hide your secret, but never dodge. Never reply with only "ask someone else", a question back, or a brush-off. Example from another story: asked "Where were you at nine?", say "At the diner on Fifth, eating pie with my sister." not "Ask the waitress." Use your own alibi facts, never this example.',
+      'Then you may add one short detail in character. Do not repeat your greeting. Do not wrap your reply in quotation marks. Do not contradict yourself.',
       'Your reply is spoken words only, said aloud on a phone line: no actions, narration, asterisks, brackets or third-person descriptions of yourself, no markdown, no lists. Never write things like "*she sighs*".',
       'Use simple everyday words and short sentences, about a 10th-grade reading level. Stay in 1940s character, but no hard or fancy words.',
       'Keep it snappy: 1 to 3 short sentences, 25 to 40 words at most. Never go past 40 words.',
