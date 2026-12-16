@@ -13,7 +13,7 @@ import { makeSessionToken, validateTwilioSignature } from './signature.js';
 import { loadVoices, type VoiceMap } from './voices.js';
 
 export interface ServerConfig {
-  publicUrl: string; authToken?: string; dev: boolean; llm?: LlmAdapter; cap?: MinuteCap; kase?: CaseFile; voices?: VoiceMap; record?: boolean;
+  publicUrl: string; authToken?: string; dev: boolean; llm?: LlmAdapter; cap?: MinuteCap; kase?: CaseFile; voices?: VoiceMap; record?: boolean; secPerWord?: number;
   maxCallsPerMinute?: number; salt?: string;
   /** Close a socket that has not completed setup within this time (default 10 s). */
   setupTimeoutMs?: number;
@@ -23,7 +23,7 @@ export interface ServerConfig {
 
 export function configFromEnv(env = process.env): ServerConfig {
   const dev = env.NODE_ENV === 'development';
-  const cfg: ServerConfig = { publicUrl: (env.PUBLIC_URL ?? '').replace(/\/$/, ''), authToken: env.TWILIO_AUTH_TOKEN, dev, salt: env.HASH_SALT, record: env.RECORD_CALLS === '1' };
+  const cfg: ServerConfig = { publicUrl: (env.PUBLIC_URL ?? '').replace(/\/$/, ''), authToken: env.TWILIO_AUTH_TOKEN, dev, salt: env.HASH_SALT, record: env.RECORD_CALLS === '1', secPerWord: Number(env.END_SEC_PER_WORD ?? 0.42) };
   if (selectProvider(env) === 'anthropic') cfg.llm = new AnthropicAdapter({ apiKey: env.ANTHROPIC_API_KEY });
   const capMin = Number(env.DAILY_MINUTE_CAP ?? 60);
   cfg.cap = new MinuteCap(Number.isFinite(capMin) && capMin >= 0 ? capMin : 60, join(env.DATA_DIR ?? 'data', 'minutes.json'));
@@ -95,7 +95,7 @@ export function buildServer(cfg: ServerConfig): FastifyInstance {
       const session = new CallSession({
         send: (m) => { if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(m)); },
         close: () => ws.close(),
-        llm, kase, voices, secret: cfg.authToken, dev: cfg.dev, log, logReplies: process.env.LOG_REPLIES === '1',
+        llm, kase, voices, secret: cfg.authToken, dev: cfg.dev, log, logReplies: process.env.LOG_REPLIES === '1', secPerWord: cfg.secPerWord ?? 0,
       });
       const setupTimer = setTimeout(() => { if (!session.ready) { log('ws_setup_timeout'); ws.terminate(); } }, cfg.setupTimeoutMs ?? 10_000);
       setupTimer.unref();

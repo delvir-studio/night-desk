@@ -20,6 +20,8 @@ export interface SessionDeps {
   log?: (msg: string, ctx?: Record<string, unknown>) => void;
   now?: () => number;
   logReplies?: boolean;
+  /** Seconds of speech per word used to delay hang-up until the last line has played (0 = hang up at once). */
+  secPerWord?: number;
 }
 
 const FALLBACK = 'The line crackles... say that again?';
@@ -105,13 +107,13 @@ export class CallSession {
   }
 
   private async onPrompt(text: string): Promise<void> {
-    if (!text.trim()) return;
+    if (!text.trim() || this.ending) return;
     this.d.log?.('prompt', { call: this.callRef, chars: text.length });
     this.promptAt = Date.now();
     const lim = this.limited();
     if (lim) {
       await this.speak('narrator', lim);
-      if (lim.startsWith('Time')) this.finish();
+      if (lim.startsWith('Time')) this.finish(lim);
       return;
     }
     const g = this.game;
@@ -119,8 +121,8 @@ export class CallSession {
     switch (r.kind) {
       case 'accuse': {
         const v = accuse(g, r.id);
-        await this.speak('narrator', v.text);
-        this.finish();
+        const said = await this.speak('narrator', v.text);
+        this.finish(said || v.text);
         return;
       }
       case 'accuse-unknown': await this.speak('narrator', `Accuse who? Name ${this.game.kase.suspects.map((x) => x.name).join(', ').replace(/, ([^,]*)$/, ', or $1')}.`); return;
@@ -166,9 +168,18 @@ export class CallSession {
     return this.d.llm.generate(messages, { plan, maxTokens: 80, signal });
   }
 
-  private finish(): void {
-    this.d.send({ type: 'end' });
-    setTimeout(() => this.d.close(), 3000).unref();
+  private ending = false;
+
+  /** Hang up only after the last line has had time to play: Twilio drops the call the moment it gets 'end'. */
+  private finish(lastLine = ''): void {
+    if (this.ending) return;
+    const spw = this.d.secPerWord ?? 0;
+    const words = lastLine.trim() ? lastLine.trim().split(/\s+/).length : 0;
+    const wait = spw && words ? Math.round(words * spw * 1000) + 2000 : 0;
+    if (wait) this.ending = true;
+    this.d.log?.('end_scheduled', { call: this.callRef, wait_ms: wait });
+    const end = () => { this.d.send({ type: 'end' }); setTimeout(() => this.d.close(), 3000).unref?.(); };
+    if (wait) setTimeout(end, wait).unref?.(); else end();
   }
 
   /** Switches voice if needed, streams tokens as they arrive, returns the spoken text. */
