@@ -7,7 +7,7 @@
   "narratorIntro": "Night Desk. Warren Pike, the editor, is dead below the stairs. Three suspects. Say a name, or press one, two or three.",
   "narratorBriefing": "1947. Warren Pike, a newspaper editor, was found dead below the pressroom stairs. His big story was pulled from the press. Your suspects are Gus the pressman, Lorna the crime reporter, and Mabel the proofreader. One of them did it.",
   "narratorHelp": "Say a name, or press one, two or three. To finish, say I accuse, and a name.",
-  "verdictWin": "Gus Dellacroix. He had press oil on his sleeve and on the dead man's collar. A man in a camel coat gave him an envelope of cash. He had the only key to the plate vault. Gus smashed the story's plate for a councilman's money, then pushed Pike down the stairs. Good work, detective. Case closed.",
+  "verdictWin": "You got it, detective. Gus Dellacroix did it. He had press oil on his sleeve and on the dead man's collar. A man in a camel coat gave him an envelope of cash. He had the only key to the plate vault. Gus smashed the story's plate for a councilman's money, then pushed Pike down the stairs. Good work, detective. Case closed.",
   "verdictLose": "Wrong person, detective. {name} walks out into the fog. The real killer, Gus Dellacroix the pressman, runs the next paper with a blank front page. The case goes cold. Call back tomorrow night and try again.",
   "clues": [
     {

@@ -7,7 +7,7 @@
   "narratorIntro": "Night Desk. Desmond Vael is dead. Someone drugged his drink. Three suspects. Say a name, or press one, two or three.",
   "narratorBriefing": "1946. Desmond Vael is dead in his locked office. Someone put sleeping powder in his drink. Your suspects are Ines the singer, Rufus the bandleader, and Odette the bookkeeper. One of them did it.",
   "narratorHelp": "Say a name, or press one, two or three. To finish, say I accuse, and a name.",
-  "verdictWin": "Odette Marsh. Her cuff had ink and ash on it. She had a key to the office. She put sleeping powder in Vael's drink so she could burn the books he had found out about. The police are coming. Good work, detective. Case closed.",
+  "verdictWin": "You got it, detective. Odette Marsh did it. Her cuff had ink and ash on it. She had a key to the office. She put sleeping powder in Vael's drink so she could burn the books he had found out about. The police are coming. Good work, detective. Case closed.",
   "verdictLose": "Wrong person, detective. {name} walks out into the rain. The real killer, Odette Marsh the bookkeeper, gets away with the burned books. The case goes cold. Call back tomorrow night and try again.",
   "clues": [
     {

@@ -7,7 +7,7 @@
   "narratorIntro": "Night Desk. Carter Bell, a radio host, died on air. Three suspects. Say a name, or press one, two or three.",
   "narratorBriefing": "1948. Carter Bell, a radio host, was shocked to death at his microphone. The show went silent. Your suspects are Vivian the announcer, Theo the engineer, and Dolores the sponsor's agent. One of them did it.",
   "narratorHelp": "Say a name, or press one, two or three. To finish, say I accuse, and a name.",
-  "verdictWin": "Theo Marchetti. He had burns on his fingers from soldering. He carried a coil of cloth cable into the studio. Bell had threatened to tell on his secret illegal records. Theo rigged the microphone to silence Bell. Good work, detective. Case closed.",
+  "verdictWin": "You got it, detective. Theo Marchetti did it. He had burns on his fingers from soldering. He carried a coil of cloth cable into the studio. Bell had threatened to tell on his secret illegal records. Theo rigged the microphone to silence Bell. Good work, detective. Case closed.",
   "verdictLose": "Wrong person, detective. {name} walks out into the heat. The real killer, Theo Marchetti the engineer, goes back to the board and keeps making his illegal records. The case goes cold. Call back tomorrow night and try again.",
   "clues": [
     {
