@@ -8,3 +8,8 @@ dist/
 data/
 media/demo/*.wav
 media/demo/*.call.json
+video/assets/call.wav
+video/renders/
+video/.hyperframes/
+video/node_modules/
+media/demo/*.mp4

@@ -1,0 +1,36 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; background: #0f1115; overflow: hidden; }
+    #close-blinds { position: absolute; inset: -300px; background: repeating-linear-gradient(-24deg, rgba(242,232,208,0.05) 0 52px, rgba(0,0,0,0) 52px 132px); }
+    #close-call { position: absolute; left: 240px; top: 330px; }
+    #close-k { font-family: "Oswald", sans-serif; font-weight: 700; font-size: 60px; letter-spacing: 0.24em; color: #d9a441; }
+    #close-num { font-family: "Playfair Display", serif; font-weight: 700; font-size: 150px; line-height: 1.1; color: #f2e8d0; }
+    #close-sub { margin-top: 22px; font-family: "Inter", sans-serif; font-size: 44px; color: #a9afb8; }
+    #close-end { position: absolute; inset: 0; background: #0f1115; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+    #close-mark { font-family: "Oswald", sans-serif; font-weight: 700; font-size: 110px; letter-spacing: 0.3em; margin-right: -0.3em; color: #f2e8d0; }
+    #close-rule { width: 220px; height: 4px; background: #d9a441; margin-top: 26px; }
+  </style>
+  <div id="root" data-composition-id="close" data-width="1920" data-height="1080">
+    <div id="close-blinds"></div>
+    <div id="close-call">
+      <div id="close-k">CALL NIGHT DESK</div>
+      <div id="close-num">+1 848-217-4529</div>
+      <div id="close-sub">A new case every day. Find out who did it.</div>
+    </div>
+    <div id="close-end" class="clip" data-start="3.9" data-duration="2.6" data-track-index="1">
+      <div id="close-mark">DELVIR STUDIO</div>
+      <div id="close-rule"></div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#close-blinds", { x: 0 }, { x: 70, duration: 3.9, ease: "none" }, 0);
+    tl.fromTo("#close-k", { opacity: 0 }, { opacity: 1, duration: 0.3 }, 0.1);
+    tl.fromTo("#close-num", { opacity: 0, x: -30 }, { opacity: 1, x: 0, duration: 0.5, ease: "power3.out" }, 0.2);
+    tl.fromTo("#close-sub", { opacity: 0 }, { opacity: 1, duration: 0.4 }, 0.9);
+    tl.to("#close-call", { opacity: 0, duration: 0.3 }, 3.9);
+    tl.fromTo("#close-end", { opacity: 0 }, { opacity: 1, duration: 0.4 }, 3.9);
+    tl.fromTo("#close-rule", { scaleX: 0 }, { scaleX: 1, duration: 0.5, ease: "power3.out" }, 4.2);
+    window.__timelines["close"] = tl;
+  </script>
+</template>

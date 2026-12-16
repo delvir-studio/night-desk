@@ -1,0 +1,30 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; background: #0f1115; overflow: hidden; }
+    #dial-blinds { position: absolute; inset: -300px; background: repeating-linear-gradient(-24deg, rgba(242,232,208,0.05) 0 52px, rgba(0,0,0,0) 52px 132px); }
+    #dial-box { position: absolute; left: 240px; top: 280px; }
+    #dial-brand { font-family: "Oswald", sans-serif; font-weight: 700; font-size: 64px; letter-spacing: 0.28em; color: #d9a441; }
+    #dial-num { margin-top: 10px; font-family: "Playfair Display", serif; font-weight: 700; font-size: 150px; line-height: 1.1; color: #f2e8d0; }
+    #dial-state { margin-top: 26px; font-family: "Oswald", sans-serif; font-size: 44px; letter-spacing: 0.16em; color: #a9afb8; }
+    #dial-state .on { color: #d9a441; }
+  </style>
+  <div id="root" data-composition-id="dial" data-width="1920" data-height="1080">
+    <div id="dial-blinds"></div>
+    <div id="dial-box">
+      <div id="dial-brand">NIGHT DESK</div>
+      <div id="dial-num">+1 848-217-4529</div>
+      <div id="dial-state"><span id="dial-ring">RINGING</span> <span id="dial-conn" class="on">CONNECTED</span></div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#dial-blinds", { x: 40 }, { x: 110, duration: 4, ease: "none" }, 0);
+    tl.fromTo("#dial-brand", { opacity: 0 }, { opacity: 1, duration: 0.3 }, 0.05);
+    tl.fromTo("#dial-num", { opacity: 0, x: -30 }, { opacity: 1, x: 0, duration: 0.5, ease: "power3.out" }, 0.15);
+    tl.fromTo("#dial-ring", { opacity: 0 }, { opacity: 1, duration: 0.15 }, 0.6);
+    tl.to("#dial-ring", { opacity: 0.35, duration: 0.6, ease: "sine.inOut" }, 2.0);
+    tl.fromTo("#dial-conn", { opacity: 0 }, { opacity: 1, duration: 0.12 }, 3.1);
+    tl.to("#dial-box", { opacity: 0, duration: 0.25 }, 3.72);
+    window.__timelines["dial"] = tl;
+  </script>
+</template>
