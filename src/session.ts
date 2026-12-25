@@ -5,7 +5,7 @@ import {
 } from './engine.js';
 import { EMERGENCY_CHECK, EMERGENCY_LINE, HUNCH_QUESTIONS_PER_CALL, emergency, emergencyReply, outOfStory } from './emergency.js';
 import { FALLBACK_LINE, type ChatMessage, type LlmAdapter } from './llm.js';
-import { DangerFlag, watchForDanger } from './danger_marker.js';
+import { DangerFlag, MAX_FLAGGED_LINES, watchForDanger } from './danger_marker.js';
 import { filterSpeech } from './speech_filter.js';
 import { BUSY_LINE, CLOSED_LINE, HARD_STOP_MS, type Room } from './cap.js';
 import { parseInbound, type Outbound } from './protocol.js';
@@ -26,6 +26,8 @@ export interface SessionDeps {
   onAccepted?: (callSid: string) => Room | 'used';
   /** Questions on a hunch allowed in this call (default HUNCH_QUESTIONS_PER_CALL; 0 = none). */
   hunchQuestions?: number;
+  /** Let the suspects' replies raise the danger flag (default off, see danger_marker.ts). */
+  modelDangerFlag?: boolean;
   logReplies?: boolean;
   /** Seconds of speech per word used to delay hang-up until the last line has played (0 = hang up at once). */
   secPerWord?: number;
@@ -95,6 +97,7 @@ export class CallSession {
   private pendingEmergency = false;
   /** The reply just read carried the danger marker instead of a line. */
   private danger = false;
+  private flagged = 0;
   private quiet = false;
   private ending: EndReason | null = null;
   private ended = false;
@@ -472,8 +475,12 @@ export class CallSession {
     } catch (e) {
       if (signal.aborted) return;
       // The desk takes over: nothing more of this reply, no recovery line and no clue.
-      if (e instanceof DangerFlag) { this.danger = true; return; }
-      broke = e instanceof Error ? e.name : 'unknown';
+      if (e instanceof DangerFlag) {
+        if (this.flagOn()) { this.flagged++; this.danger = true; return; }
+        // Switched off, or raised too often already: the marker is dropped and the reply ends like any other that came up short.
+        this.d.log?.('flag_ignored', { call: this.callRef });
+        if (speakable(out) && !/[.!?]["')]*\s*$/.test(out)) broke = e.name;
+      } else broke = e instanceof Error ? e.name : 'unknown';
     } finally {
       signal.removeEventListener('abort', onAbort);
       stop.abort();
@@ -500,8 +507,11 @@ export class CallSession {
     else if (this.voiceKey !== s.voice) { const v = this.d.voices[s.voice]; if (v) this.d.send({ type: 'language', ttsLanguage: v.ttsLanguage, ttsProvider: v.ttsProvider, voice: v.voice }); this.voiceKey = s.voice; }
   }
 
+  /** Past the limit the suspects are no longer told about the marker either. */
+  private flagOn(): boolean { return this.d.modelDangerFlag === true && this.flagged < MAX_FLAGGED_LINES; }
+
   private stream(hist: ChatMessage[], plan: TurnPlan, signal: AbortSignal): AsyncIterable<string> {
-    const parts = buildSystemParts(this.game, plan);
+    const parts = buildSystemParts(this.game, plan, this.flagOn());
     const messages: ChatMessage[] = [{ role: 'system', content: parts.stable }, { role: 'system', content: parts.turn }, ...hist];
     return this.d.llm.generate(messages, { plan, maxTokens: 80, signal });
   }

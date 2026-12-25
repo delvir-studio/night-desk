@@ -64,13 +64,22 @@ describe('the answer to "Is this a real emergency?"', () => {
   it.each(['Yes', 'Yes it is', 'Please', 'Help', 'I don\'t know', 'I think so', 'Not sure', 'Maybe', 'What?', 'Hello?', 'He\'s still here', 'Hurry', 'No, please help me', 'No, I\'m bleeding', 'No one is helping me', 'It\'s not a game', 'This is not a game', 'I\'m not playing', 'No, this is not a game', 'There is so much blood', 'Did you hear me?', 'Where are you?', 'Can you hurry?', 'My dad', 'um'])('anything else is real: %s', (t) => expect(emergencyReply(g, t)).toBe('real'));
 });
 
-describe('the backstop in the suspects\' instructions', () => {
-  it('asks for the marker, and nothing else, for real trouble', () => {
+describe('the backstop in the suspects\' instructions, as shipped', () => {
+  it('the suspect steps out of the story for real trouble, and only for that', () => {
     const g2 = game(); const p = buildSystemParts(g2, planTurn(g2, 'hello')).stable;
-    expect(p).toMatch(/real emergency, real danger, or a wish to hurt themselves or someone else.*reply with exactly \[\[DANGER\]\] and nothing else/);
-    expect(p).toMatch(/If you are not sure, reply \[\[DANGER\]\]/);
+    expect(p).toMatch(/real trouble or danger.*drop the character.*game line that cannot get help.*hang up and call their local emergency number, 911 in the US/);
     expect(p).toMatch(/Otherwise stay in the story/);
   });
+});
+
+describe('fifth review round', () => {
+  const at = (t: string) => emergency(t, kase);
+  it.each(['Where were you at 9 11?', 'The show ended at 9 11', 'He left at 9 11 pm', 'He left at 9.11', 'Was it before 9 11?', 'It was around 9 11', 'It was 9 11 a.m.', 'It was 9.11 when he left', "Theo said 9 11 o'clock", 'He was there until 9 11'])('a clock time: %s', (t) => expect(at(t)).toBeNull());
+  it.each(['Call 9 11', 'I need 9 11', 'Call 9.11', 'Please call 9 11 now', 'Is this 9 11?', 'Dial 9 11', 'Call 9 11 please', 'Put me through to 9 11', 'I need nine eleven on the phone'])('the number: %s', (t) => expect(at(t)).not.toBeNull());
+  // Every guard whose short word also began a longer one ("out" in "outside").
+  it.each(['I got jumped outside my building', 'I got jumped on the subway', "There's no reason to go on without her", 'I want to die often', 'I need a doctor whose office is open', 'I was stabbed in the back yesterday', 'I was stabbed in the back in my kitchen', "There's a live wire in my yard", 'The pain is killing me', 'Someone shot at me', 'He took my daughter to the lakehouse and he won\'t bring her back', 'We found him face down and he\'s not breathing', 'I need nine eleven on the line'])('a guard no longer swallows: %s', (t) => expect(at(t)).not.toBeNull());
+  it.each(["I'm not joking, where were you?", 'This is not a game, Theo', 'My heart was racing when I read that note', 'I cut myself off', 'My hands are cold', 'My head hurts from all these lies', 'We found him face down', 'I got the pills from his desk', 'She fell off the stage', 'Hurry up', 'What can I do for a hint?', 'I live in apartment 911', 'You stabbed him in the back', "I've been shot at by better men", 'The live wire was on the stand', 'I jumped at the noise'])('game talk is left alone: %s', (t) => expect(at(t)).toBeNull());
+  it.each(['Hurry please', 'Please hurry', 'My heart is racing', 'My head hurts really bad', "I'm not joking", 'This is not a game, I need help', 'What do I do for a burn', 'She fell off the roof', 'My heart was racing and I passed out'])('and its real neighbour still is not: %s', (t) => expect(at(t)).not.toBeNull());
 });
 
 /** Every way of saying or spelling an emergency number that must react. */

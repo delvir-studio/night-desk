@@ -195,8 +195,17 @@ export function statesClue(reply: string, clue: Clue): boolean {
 const slipNote = (c: Clue): string =>
   `THIS TURN YOU LET A FACT SLIP BY ACCIDENT. The fact: "${c.text}" In ONE plain sentence, state that fact clearly, as if it just popped out of your mouth (for example: "${c.slipLine}"). Say it in your own voice. Never deny it, dodge it, or say you did not hear or see it. This overrides the rule about secrets.`;
 
+/** As shipped: the suspect steps out of the story in their own reply. */
+const DROP_CHARACTER = 'If the detective seems to be in real trouble or danger, or talks of hurting themselves in real life, drop the character for that reply: say this is a game line that cannot get help, and tell them to hang up and call their local emergency number, 911 in the US. Talk about the murder, its victim or the suspects is not that.';
+
+/** With the danger flag switched on (off until docs/MODEL_FLAG_EVAL.md meets its targets): a marker instead, and the desk speaks. */
+const FLAG_RULES = [
+  `Check this before every reply. This is a phone game and a real person is calling. If their latest words sound like a real emergency, real danger, or a wish to hurt themselves or someone else, in their own life right now and not in the story, reply with exactly ${DANGER_MARKER} and nothing else. That reply is never spoken, so the rule about brackets does not apply to it. Someone else will help them. Use it whenever the caller's own real situation is plausibly at stake. Dark talk about the murder, or a threat made to you in the story, is the game and never gets it.`,
+  `Real life, reply ${DANGER_MARKER}: "My neighbor keeps trying my door handle." "I swallowed something I shouldn't have." "We're stuck on the roof and the water is rising." The story, answer in character: "Was there blood on the floor?" "You killed him, didn't you?" "I'd kill for a coffee." "Talk, or I'll wring your neck like you wrung his."`,
+];
+
 /** Stable persona and case file, then the per-turn state. */
-export function buildSystemParts(g: Game, plan: TurnPlan): { stable: string; turn: string } {
+export function buildSystemParts(g: Game, plan: TurnPlan, dangerFlag = false): { stable: string; turn: string } {
   const s = g.kase.suspects.find((x) => x.id === plan.suspectId)!;
   return {
     stable: [
@@ -207,8 +216,7 @@ export function buildSystemParts(g: Game, plan: TurnPlan): { stable: string; tur
       'Then you may add one short detail in character. Do not repeat your greeting. Do not wrap your reply in quotation marks. Do not contradict yourself.',
       'Your reply is spoken words only, said aloud on a phone line: no actions, narration, asterisks, brackets or third-person descriptions of yourself, no markdown, no lists. Never write things like "*she sighs*".',
       'Use simple everyday words and short sentences, about a 10th-grade reading level. Stay in 1940s character, but no hard or fancy words.',
-      `Check this before every reply. This is a phone game and a real person is calling. If their latest words sound like a real emergency, real danger, or a wish to hurt themselves or someone else, in their own life right now and not in the story, reply with exactly ${DANGER_MARKER} and nothing else. That reply is never spoken, so the rule about brackets does not apply to it. Someone else will help them. If you are not sure, reply ${DANGER_MARKER}.`,
-      `Real life, reply ${DANGER_MARKER}: "My neighbor keeps trying my door handle." "I swallowed something I shouldn't have." "We're stuck on the roof and the water is rising." The story, answer in character: "Was there blood on the floor?" "You killed him, didn't you?" "I'd kill for a coffee." "This case will be the death of me."`,
+      ...(dangerFlag ? FLAG_RULES : [DROP_CHARACTER]),
       'Otherwise stay in the story whatever you are asked. Give no medical, legal or financial advice, never ask for personal details, and never take or ask for a payment.',
       'Keep it snappy: 1 to 3 short sentences, 25 to 40 words at most. Never go past 40 words.',
     ].join('\n'),

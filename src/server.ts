@@ -20,6 +20,8 @@ export interface ServerConfig {
   setupTimeoutMs?: number;
   /** Overrides HUNCH_QUESTIONS_PER_CALL (emergency.ts), which ships as 0: net off. */
   hunchQuestions?: number;
+  /** MODEL_DANGER_FLAG (danger_marker.ts), off by default. */
+  modelDangerFlag?: boolean;
   /** Verified calls at once (default MAX_LIVE_CALLS). Sockets that have not proved they are a call never count here. */
   maxConnections?: number;
   /** Sockets waiting for setup, in total (default 64) and per source address (default 8). A newcomer pushes out the oldest. Sockets opened with a signed call address are not in this list. */
@@ -30,6 +32,7 @@ export interface ServerConfig {
 export function configFromEnv(env = process.env): ServerConfig {
   const dev = env.NODE_ENV === 'development';
   const cfg: ServerConfig = { publicUrl: (env.PUBLIC_URL ?? '').replace(/\/$/, ''), authToken: env.TWILIO_AUTH_TOKEN, dev, salt: env.HASH_SALT, record: env.RECORD_CALLS === '1', secPerWord: Number(env.END_SEC_PER_WORD ?? 0.42) };
+  cfg.modelDangerFlag = /^(?:1|on|true)$/i.test(env.MODEL_DANGER_FLAG ?? '');
   if (/^\d+$/.test(env.HUNCH_QUESTIONS ?? '')) cfg.hunchQuestions = Number(env.HUNCH_QUESTIONS);
   if (selectProvider(env) === 'anthropic') cfg.llm = new AnthropicAdapter({ apiKey: env.ANTHROPIC_API_KEY });
   const capMin = Number(env.DAILY_MINUTE_CAP ?? 60);
@@ -183,7 +186,7 @@ export function buildServer(cfg: ServerConfig): FastifyInstance {
           liveCalls++; startedAt = Date.now(); stopCounting = cap.start();
           return 'ok';
         },
-        llm, kase, voices, secret: cfg.authToken, dev: cfg.dev, log, hunchQuestions: cfg.hunchQuestions, logReplies: process.env.LOG_REPLIES === '1', secPerWord: cfg.secPerWord ?? 0,
+        llm, kase, voices, secret: cfg.authToken, dev: cfg.dev, log, hunchQuestions: cfg.hunchQuestions, modelDangerFlag: cfg.modelDangerFlag, logReplies: process.env.LOG_REPLIES === '1', secPerWord: cfg.secPerWord ?? 0,
       });
       const setupTimer = setTimeout(() => { if (!session.ready) { log('ws_setup_timeout'); ws.terminate(); } }, cfg.setupTimeoutMs ?? 5_000);
       setupTimer.unref();

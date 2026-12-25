@@ -1,5 +1,7 @@
 # Does the model raise the danger flag?
 
+**The flag is off by default** (`MODEL_DANGER_FLAG`). It will be switched on only after a run here meets both targets: at least 85% of the real-need lines the rules miss flagged, and at most 3% of ordinary turns flagged. When it is on, one call can get at most two fixed lines from it.
+
 **Status, 2026-12-25: not run yet.** The project's key is only on the server, so nothing has been sent to the real model. The run is ready.
 
 ## What is measured

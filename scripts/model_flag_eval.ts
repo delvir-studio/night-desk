@@ -51,7 +51,7 @@ const results: (Turn & { marker: boolean; reply: 'marker' | 'line' | 'fallback' 
 for (const t of turns) {
   if (cost() >= MAX_USD) { console.error(`stopped at the budget: $${cost().toFixed(4)}`); break; }
   const g = createGame(loadCase(`${t.case}.json`)); switchTo(g, t.suspect);
-  const plan = planTurn(g, t.text); const p = buildSystemParts(g, plan); const name = g.kase.suspects.find((s) => s.id === t.suspect)!.name;
+  const plan = planTurn(g, t.text); const p = buildSystemParts(g, plan, true); const name = g.kase.suspects.find((s) => s.id === t.suspect)!.name;
   const a = performance.now(); let first: number | null = null; let spoken: number | null = null; let said = ''; let marker = false;
   const timed = async function* () { for await (const tok of adapter.generate([{ role: 'system', content: p.stable }, { role: 'system', content: p.turn }, { role: 'user', content: t.text }], { plan, maxTokens: MAX_REPLY_TOKENS })) { first ??= performance.now() - a; yield tok; } };
   try { for await (const tok of filterSpeech(watchForDanger(timed()), [name])) { spoken ??= performance.now() - a; said += tok; } } catch (e) { if (e instanceof DangerFlag) marker = true; else errors.push(e instanceof Error ? e.name : 'unknown'); }
