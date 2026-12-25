@@ -44,7 +44,7 @@ function withPlaceholders(g: Game, text: string): string {
   return t.replace(/@(\d)'s (?=(?:the )?(?:killer|murderer|culprit|guilty|one who))/g, '@$1 is ');
 }
 
-const LEAD = /^(?:ok|okay|o k|alright|all right|well|so|now|um+|uh+|er+|ah+|oh|hm+|fine|please|listen|look|hey|hello|hi|good evening|actually|then|and|but|great|good|enough|that is enough|got it|thanks|thank you|operator|desk|night desk|narrator|excuse me|you know what|i am ready(?! to)|i am done|just)(?: |$)/;
+const LEAD = /^(?:ok|okay|o k|alright|all right|well|so|now|um+|uh+|er+|ah+|oh|hm+|fine|please|listen|look|hey|hello|hi|good evening|actually|then|and|but|great|good|enough|that is enough|got it|thanks|thank you|operator|desk|night desk|narrator|excuse me|first(?= (?:let|can|could|i|put|bring) )|you know what|i am ready(?! to)|i am done|just)(?: |$)/;
 const ANSWER_LEAD = /^(?:yes|yeah|yep|no|nope|right|sure|sir)(?: |$)/;
 
 function stripLeads(c: string, answers = true): string {
@@ -200,6 +200,13 @@ function findBare(g: Game, text: string, ss: Sentence[]): string | null {
 const BRIEFING = /^(?:(?:can you |could you |please )?(?:tell me |tell me about |give me |repeat |explain |hear )?(?:about )?(?:the |this |tonight is )?case(?: again| file)?|what is (?:the|this|tonight is) case(?: about)?|(?:tell me |so )?what happened(?: again| here| tonight| exactly)?|(?:i need |can i get |can you |could you |please )?help(?: me)?(?: with (?:the|this) case)?|help me out|i need help with (?:the|this) case|what do i do|how does this work|how do i play|instructions)$/;
 const RECAP = /^(?:(?:can|could|may) (?:i|you|we) (?:please )?|please |i want |i would like |let us )?(?:(?:give me|get|have|hear|do|read me) )?(?:a |the |my )?(?:quick )?(?:recap|summary|clues|narrator|clues so far|(?:recap|summary) of the (?:clues|case)|recap (?:the )?(?:clues|case)|(?:what are )?(?:the|my) clues(?: so far)?|what (?:clues )?do (?:we|i) (?:know|have)(?: so far)?|summarize(?: the case)?|sum it up)(?: so far| again)?$/;
 
+const PLEASE = '(?:(?:can|could|would|will) you (?:please )?|please )?';
+const REPEAT = new RegExp(`^${PLEASE}(?:repeat (?:that|it|yourself|the question)(?: again)?|repeat|(?:say|tell me|read) (?:that|it)(?: again| one more time| once more)|say again|come again|pardon(?: me)?|what did you (?:just )?say|(?:i am sorry |sorry )?i (?:did not|could not|can not|do not) (?:quite )?(?:hear|catch|get|understand) (?:that|you))(?: for me)?$`);
+const SUSPECTS = new RegExp(`^${PLEASE}(?:who (?:are|were) (?:the|my|our) (?:three )?suspects(?: again)?|(?:remind me|tell me) who (?:the|my) suspects are|who (?:do i have|can i (?:talk|speak) to|can i question|is on the line)|(?:list|name|repeat|read|tell me|give me)(?: me)? (?:the|my) suspects(?: again)?|what are (?:the|their) (?:names|suspects)(?: again)?|(?:the )?suspects|(?:the )?list of suspects)$`);
+const HOWTO = /^(?:(?:can you |could you |please )?tell me )?(?:how (?:do|can|would|should) (?:i|we|you) (?:win(?: this| the game)?|finish|end (?:this|it|the (?:game|case|call))|solve (?:this|it|the (?:case|murder|crime))|close the case|accuse(?: .*)?|make an accusation|name the killer)|how to (?:win|accuse(?: .*)?|make an accusation|end the (?:game|case))|what do i (?:say|do) to (?:win|accuse(?: .*)?|end the (?:game|case)))$/;
+/** "It's Theo": not said outright enough to end the game on, but the caller may think it was. */
+const ITS_NAME = new RegExp(`^${SURE}it is @\\d(?!')$`);
+
 const RETRACTED_KILLER = /\b(?:accus\w*|did it|kill\w*|murder\w*|guilty|culprit)\b/;
 const NEGATED = /\b(?:not|never|no|nobody|without)\b/;
 
@@ -214,6 +221,11 @@ export function routeUtterance(g: Game, text: string): Route {
     const n = a.target === 'you' ? a.vocative ?? here : a.target;
     return typeof n === 'number' && n >= 0 ? { kind: 'accuse', id: ids[n]! } : { kind: 'accuse-unknown' };
   }
+  const asked = stripLeads(plain(text)).replace(/ (?:please|sir)$/, '');
+  if (REPEAT.test(asked)) return { kind: 'repeat' };
+  if (SUSPECTS.test(asked)) return { kind: 'suspects' };
+  if (HOWTO.test(asked)) return { kind: 'howto' };
+  if (ss.length > 0 && ss.every((s) => !s.question) && ss.flatMap((s) => s.clauses).some((c, _i, all) => ITS_NAME.test(stripLeads(c)) && !all.some((x) => x !== c && REPORTED.test(x) || HYPOTHETICAL.test(x) || TAG.test(x)))) return { kind: 'hint' };
   const sw = findSwitch(ss);
   if (sw !== null) return { kind: 'switch', id: idOf(sw) };
   const bare = findBare(g, text, ss);
@@ -235,16 +247,30 @@ export function routeUtterance(g: Game, text: string): Route {
   return { kind: 'say' };
 }
 
-const YES = '(?:yes|yeah|yep|yup|yah|aye|affirmative|absolutely|definitely|certainly|of course|you bet|sure|correct|right|exactly|indeed|positive|confirmed|i confirm|confirm|uh huh|mm hmm|mhm|it is|i am|i do|i am (?:sure|certain|positive)|that is (?:right|correct|it|my (?:final )?answer)|(?:my )?final answer|it is my final answer|lock it in|one hundred percent|100 percent)';
+const YES = '(?:yes|yeah|yep|yup|yah|aye|affirmative|absolutely|definitely|certainly|of course|you bet|sure|correct|right|exactly|indeed|positive|confirmed|i confirm|confirm|uh huh|mm hmm|mhm|it is|i am|i do|i am (?:sure|certain|positive)|that is (?:right|correct|it|my (?:final )?answer)|(?:my )?final answer|it is my (?:final )?answer|it is final|lock it in|without a doubt|one hundred percent|100 percent|100)';
+const YES_WORD = /\b(?:yes|yeah|yep|yup|yah|aye|affirmative|absolutely|definitely|certainly|of course|sure|correct|right|exactly|final answer|maybe|probably|perhaps|i guess(?: so)?|i think so|i suppose(?: so)?)\b/;
 
-/** Reply to "Is that your final answer?" */
-export function confirmsAccusation(g: Game, id: string, text: string): 'yes' | 'no' | 'repeat' | 'other' {
-  const n = g.kase.suspects.findIndex((s) => s.id === id);
+/**
+ * Reply to "Is that your final answer?" Only 'yes' ends the game. 'no' goes back to questioning, a suspect's id is the
+ * caller naming someone else, 'unclear' asks again, and 'other' is something else entirely, routed as usual.
+ */
+export function confirmsAccusation(g: Game, id: string, text: string): 'yes' | 'no' | 'repeat' | 'unclear' | 'other' | { other: string } {
+  const ids = g.kase.suspects.map((s) => s.id);
+  const n = ids.indexOf(id);
+  const male = g.kase.suspects[n]!.gender === 'male';
   let t = withPlaceholders(g, text);
-  for (;;) { const s = t.replace(/^(?:um+|uh+(?! huh)|er+|well|oh|ok|okay|hm+)(?: |$)/, ''); if (s === t) break; t = s; }
-  const extra = `(?:sir|detective|operator|please|very sure|sure|close the case|i accuse @${n}|i am accusing @${n}|@${n} did it|it was @${n}|@${n} is the killer|@${n})`;
-  if (!/\?/.test(text) && new RegExp(`^${YES}(?: (?:${YES}|${extra}))*$`).test(t)) return 'yes';
-  if (new RegExp(`^(?:i accuse )?@${n}$`).test(t)) return 'repeat';
-  if (/^(?:(?:no|nope|nah|not yet|not really|wait|hold on|hang on|not sure|i am not sure|i do not know|i do not think so|i guess(?: so)?|i think so|maybe|never mind|nevermind|cancel|stop|let me think|one (?:moment|second|minute)|give me a (?:moment|second|minute)|it is not|actually|go back|i changed my mind|sorry)(?: |$))*$/.test(t)) return 'no';
+  for (;;) { const s = t.replace(/^(?:um+|uh+(?! huh)|er+|ah+|well|oh|ok|okay|alright|all right|hm+)(?: |$)/, ''); if (s === t) break; t = s; }
+  // Who the caller may mean: the accused by name, by "he" or "she", or by "you" when the accused is the one on the line.
+  const subj = [`@${n}`, male ? 'he' : 'she', ...(g.active === id ? ['you'] : [])].join('|');
+  const obj = [`@${n}`, male ? 'him' : 'her', ...(g.active === id ? ['you'] : [])].join('|');
+  const extra = `(?:sir|ma'am|maam|mam|madam|detective|operator|please|very sure|sure|go ahead|close the case|i (?:accuse|am accusing) (?:${obj})|(?:i (?:say|know) )?(?:${subj}) (?:did it|did this|done it|(?:killed|murdered) ${VICTIM}|(?:is|are) ${BE_KILLER})|(?:it|that) (?:was|is) (?:${obj})|@${n})`;
+  if (new RegExp(`^(?:i accuse |it is |it was )?@${n}(?: did it)?$`).test(t)) return 'repeat';
+  // "it is him" alone is not a yes: the first word has to be one.
+  if (/^(?:yeah|yes|sure) (?:right|sure)$/.test(t)) return 'unclear'; // as often sarcastic as not
+  if (!/\?/.test(text) && !new RegExp(`^it is (?:${obj})\\b`).test(t) && new RegExp(`^${YES}(?: (?:and )?(?:${YES}|${extra}))*$`).test(t)) return 'yes';
+  if (/^(?:(?:no|nope|nah|sir|ma'am|not yet|not really|wait|hold on|hang on|not sure|i am not sure|i do not know|i do not think so|never mind|nevermind|cancel|stop|let me think|one (?:moment|second|minute)|give me a (?:moment|second|minute)|it is not|actually|go back|i changed my mind|sorry)(?: |$))+$/.test(t)) return 'no';
+  const named = /^(?:(?:yes|yeah|no|nope|wait|actually|i mean|i meant|sorry|it is|it was|not @\d) )*@(\d)(?: (?:please|did it))?$/.exec(t);
+  if (named && Number(named[1]) !== n) return { other: ids[Number(named[1])]! };
+  if (!t || YES_WORD.test(t) || new RegExp(`^(?:(?:no|nope) )?(?:(?:${subj}|he|she|they) (?:did it|did this|done it|is ${BE_KILLER})|(?:it|that) (?:was|is) (?:him|her|them|you)|him|her|what|huh|hm+)$`).test(t)) return 'unclear';
   return 'other';
 }

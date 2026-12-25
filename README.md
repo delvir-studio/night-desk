@@ -24,7 +24,7 @@ export PUBLIC_URL=https://your.host   # public https origin Twilio calls
 export HASH_SALT=...             # optional, salts caller hashes for rate limiting
 npm run build && npm start       # PORT defaults to 8080
 ```
-Point the Twilio number's voice webhook (HTTP POST) at `PUBLIC_URL/voice`. The webhook is verified with `X-Twilio-Signature` and answers with `<Connect><ConversationRelay>`; the WebSocket lives at `/relay` (put it behind TLS). When the relay ends Twilio posts to `/relay-ended`; if it failed to connect or dropped, the caller hears that the line is busy. The proxy in front must pass `X-Forwarded-For`.
+Point the Twilio number's voice webhook (HTTP POST) at `PUBLIC_URL/voice`. The webhook is verified with `X-Twilio-Signature` and answers with `<Connect><ConversationRelay>`; the WebSocket lives at `/relay/<call>/<signed token>` (put it behind TLS). When the relay ends Twilio posts to `/relay-ended`; if it failed to connect or dropped, the caller hears that the line is busy. The proxy in front must pass `X-Forwarded-For`.
 
 Optional: `VOICES_JSON` overrides the voice map (keys `narrator`, `ines`, `rufus`, `odette`; each `{ttsProvider, voice, ttsLanguage}`). See `docs/conversation-relay-notes.md` for how voice switching works.
 
@@ -33,7 +33,7 @@ Optional: `VOICES_JSON` overrides the voice map (keys `narrator`, `ines`, `rufus
 | --- | --- |
 | `LLM_PROVIDER` | `anthropic` or `mock`. Defaults to `mock` whenever `ANTHROPIC_API_KEY` is unset. |
 | `ANTHROPIC_API_KEY` | Read only from the environment. Copy `.env.example`. |
-| `DAILY_MINUTE_CAP` | Global voice minutes per UTC day (default 60), counting calls in progress. Past it, new calls hear "The Night Desk is closed for tonight. Call back tomorrow." and are hung up. |
+| `DAILY_MINUTE_CAP` | Global voice minutes per UTC day (default 60), counting calls in progress. A new call is admitted only if its full 20 minutes, plus what every live call may still use, fit in what is left; until then callers hear that the line is busy, and once the day has no room for one more call, that the desk is closed. Past it, new calls hear "The Night Desk is closed for tonight. Call back tomorrow." and are hung up. |
 | `DATA_DIR` | Where the minute counter JSON lives (default `data/`, gitignored). |
 
 Replies use `claude-haiku-5-5` through the official SDK: streamed, thinking off at low effort, 80-token cap, 4.5 s timeout per try, one retry. Prompts are not cached: the case file is about as short as the shortest prompt the provider will cache. If no words have started after 3 s the suspect says a short filler line; by 10 s, or on a refusal or API error, the suspect says "The line crackles... say that again?" and only the error type is logged. A reply that breaks off partway is closed with a short recovery line.
@@ -47,6 +47,6 @@ Cost: about $0.40 per 5-minute call, mostly Twilio voice minutes; the model shar
 - `src/session.ts` per-call state and streaming; `src/server.ts` HTTP + WebSocket; `src/sim.ts` simulator
 
 ## Safety
-Secrets only in the environment. Inputs are size-limited and validated. Callers are never logged by number (hashed, per-caller rate limit). Only sockets that present a signed call token count as calls: others are closed after 5 s, limited per address and in total, and never use the day's minutes or a real call's line. Calls end after 20 minutes, 150 turns or about 75 s of silence. A caller who needs real help gets a fixed line telling them to hang up and dial the emergency number.
+Secrets only in the environment. Inputs are size-limited and validated. Callers are never logged by number (hashed, per-caller rate limit). Only sockets that present a signed call token count as calls: others are closed after 5 s, limited per address and in total (a socket opened with the signed address from the TwiML is never dropped to make room), and never use the day's minutes or a real call's line. At most 4 calls run at once: at about $0.08 a minute that is about $6.40 for four full-length calls. Calls end after 20 minutes, 150 turns or about 75 s of silence. A caller who needs real help gets a fixed line telling them to hang up and dial the emergency number.
 
 MIT licensed, see `LICENSE`.

@@ -6,6 +6,7 @@ import {
 import { EMERGENCY_CHECK, EMERGENCY_LINE, emergency, emergencyAnswer } from './emergency.js';
 import { FALLBACK_LINE, type ChatMessage, type LlmAdapter } from './llm.js';
 import { filterSpeech } from './speech_filter.js';
+import { BUSY_LINE, CLOSED_LINE, type Room } from './cap.js';
 import { parseInbound, type Outbound } from './protocol.js';
 import { verifySessionToken } from './signature.js';
 import type { VoiceMap } from './voices.js';
@@ -20,8 +21,8 @@ export interface SessionDeps {
   dev: boolean;
   log?: (msg: string, ctx?: Record<string, unknown>) => void;
   now?: () => number;
-  /** Called once the caller is verified. Return false to refuse the session (no free line). */
-  onAccepted?: () => boolean;
+  /** Called once the caller is verified. Anything but 'ok' refuses the call, and the caller is told why. */
+  onAccepted?: () => Room;
   logReplies?: boolean;
   /** Seconds of speech per word used to delay hang-up until the last line has played (0 = hang up at once). */
   secPerWord?: number;
@@ -55,6 +56,8 @@ export const LINES = {
   slowDown: 'Easy, detective. One question at a time.',
   notYet: 'All right, detective. Keep asking.',
   notEmergency: 'Good. Back to the case, detective.',
+  howto: 'Question the suspects until one of them slips. When you know who did it, say I accuse, and a name. Then say yes when I ask if you are sure.',
+  hint: 'If that is your accusation, detective, say I accuse, and the name.',
   closing: 'Case closed. Good night, detective.',
   goodNight: 'Good night, detective.',
   recovery: 'The line crackled there. Ask me that again.',
@@ -77,6 +80,10 @@ export class CallSession {
   private abort: AbortController | null = null;
   private history: Record<string, ChatMessage[]> = {};
   private chain: Promise<void> = Promise.resolve();
+  private setupSeen = false;
+  private hinted = false;
+  /** What "repeat that" plays again. Nudges are not worth repeating and never land here. */
+  private last: { voice: string; text: string } | null = null;
   private pendingAccusation: string | null = null;
   private askedTwice = false;
   private pendingEmergency = false;
@@ -99,7 +106,9 @@ export class CallSession {
   /** Messages are processed in order; an interrupt/new prompt aborts the speech in flight first. */
   onMessage(raw: string): Promise<void> {
     const m = parseInbound(raw);
-    if (!this.ready && m?.type !== 'setup') { this.d.log?.('ws_no_setup', { call: this.callRef }); this.d.close(); return Promise.resolve(); }
+    // Setup must come first, but it is handled in turn: whatever arrives behind it waits in the queue.
+    if (m?.type === 'setup') this.setupSeen = true;
+    if (!this.setupSeen) { this.d.log?.('ws_no_setup', { call: this.callRef }); this.d.close(); return Promise.resolve(); }
     if (!m) { this.d.log?.('bad_message', { call: this.callRef }); return Promise.resolve(); }
     const input = m.type === 'interrupt' || m.type === 'prompt' || m.type === 'dtmf';
     if (m.type === 'interrupt' || m.type === 'prompt') this.abort?.abort();
@@ -177,7 +186,7 @@ export class CallSession {
       this.d.log?.('silence', { call: this.callRef });
       if (this.pendingEmergency) { this.pendingEmergency = false; this.quiet = true; await this.speak('narrator', EMERGENCY_LINE); return; }
       if (this.quiet) return;
-      await this.speak('narrator', this.pendingAccusation ? this.confirmLine(this.pendingAccusation) : line);
+      if (this.pendingAccusation) await this.speak('narrator', this.confirmLine(this.pendingAccusation)); else await this.speak('narrator', line, false);
     };
     at(SILENCE_FIRST_MS, async () => {
       await nudge(LINES.silence1);
@@ -231,12 +240,30 @@ export class CallSession {
       this.d.close();
       return;
     }
-    if (this.d.onAccepted && !this.d.onAccepted()) { this.d.log?.('ws_setup_rejected', { call: this.callRef, reason: 'no_free_line' }); this.d.close(); return; }
+    const room = this.d.onAccepted?.() ?? 'ok';
+    if (room !== 'ok') {
+      // The last line went to someone else after this call was answered. Say so here: how the close is reported does not matter then.
+      const line = room === 'closed' ? CLOSED_LINE : BUSY_LINE;
+      this.d.log?.('ws_setup_rejected', { call: this.callRef, reason: room });
+      this.d.send({ type: 'text', token: line, last: true, interruptible: false });
+      this.played(line);
+      this.finish(line, 'time');
+      return;
+    }
     this.ready = true;
     this.startedAt = (this.d.now ?? Date.now)();
     this.startCallTimers();
     this.d.log?.('ws_setup_accepted', { call: this.callRef, case: this.d.kase.id });
     await this.speak('narrator', this.d.kase.narratorIntro);
+  }
+
+  private async repeatLast(): Promise<void> {
+    const l = this.last;
+    if (!l) { await this.speak('narrator', this.game.kase.narratorHelp); return; }
+    // The question about a real emergency stays open, and the fixed line stays quiet afterwards, when heard twice.
+    if (l.text === EMERGENCY_CHECK) this.pendingEmergency = true;
+    if (l.text === EMERGENCY_LINE) this.quiet = true;
+    await this.speak(l.voice, l.text);
   }
 
   private limited(): string | null {
@@ -286,16 +313,21 @@ export class CallSession {
     if (await this.handleEmergency(text)) return;
     const lim = this.limited();
     if (lim) {
-      await this.speak('narrator', lim);
+      await this.speak('narrator', lim, false);
       if (lim === LINES.timeUp) this.finish(lim, 'time');
       return;
     }
     const g = this.game;
     const accused = this.pendingAccusation;
+    const r = routeUtterance(g, text);
     if (accused) {
       const answer = confirmsAccusation(g, accused, text);
       if (answer === 'repeat') { await this.askToConfirm(accused); return; }
-      this.pendingAccusation = null;
+      if (typeof answer === 'object') { await this.askToConfirm(answer.other); return; }
+      // An unclear reply that plainly asks for something else is taken as that; any other unclear reply is asked again.
+      if (answer === 'unclear' && ['say', 'hint', 'accuse-unknown', 'briefing'].includes(r.kind)) { await this.askToConfirm(accused); return; }
+      // "Repeat that" plays the question again, so it is still waiting for its answer.
+      if (answer === 'yes' || answer === 'no' || r.kind !== 'repeat') this.pendingAccusation = null;
       if (answer === 'yes') {
         const v = accuse(g, accused);
         const said = await this.speak('narrator', v.text);
@@ -304,13 +336,20 @@ export class CallSession {
       }
       if (answer === 'no') { await this.speak('narrator', LINES.notYet); return; }
     }
-    const r = routeUtterance(g, text);
     switch (r.kind) {
       case 'accuse': await this.askToConfirm(r.id); return;
       case 'accuse-unknown': await this.speak('narrator', `Accuse who? Name ${this.game.kase.suspects.map((x) => x.name).join(', ').replace(/, ([^,]*)$/, ', or $1')}.`); return;
       case 'briefing': await this.speak('narrator', `${this.game.kase.narratorBriefing} ${this.game.kase.narratorHelp}`); return;
       case 'recap': await this.speak('narrator', `${this.game.kase.narratorHelp} ${recap(g)}`); return;
       case 'switch': await this.enterSuspect(r.id); return;
+      case 'repeat': await this.repeatLast(); return;
+      case 'suspects': await this.speak('narrator', `Your suspects. ${g.kase.suspects.map((x, i) => `${['One', 'Two', 'Three'][i]}, ${x.name}.`).join(' ')} ${g.kase.narratorHelp}`); return;
+      case 'howto': await this.speak('narrator', LINES.howto); return;
+      case 'hint':
+        if (this.hinted) break;
+        this.hinted = true;
+        await this.speak('narrator', LINES.hint);
+        return;
       case 'say': break;
     }
     if (!g.active) { await this.speak('narrator', this.game.kase.narratorHelp); return; }
@@ -428,13 +467,14 @@ export class CallSession {
   }
 
   /** Switches voice if needed, streams tokens as they arrive, returns the spoken text. */
-  private async speak(voiceKey: string, content: string | ((signal: AbortSignal) => AsyncIterable<string>)): Promise<string> {
+  private async speak(voiceKey: string, content: string | ((signal: AbortSignal) => AsyncIterable<string>), remember = true): Promise<string> {
     const ac = (this.abort = new AbortController());
     if (this.voiceKey !== voiceKey) {
       const v = this.d.voices[voiceKey];
       if (v) this.d.send({ type: 'language', ttsLanguage: v.ttsLanguage, ttsProvider: v.ttsProvider, voice: v.voice });
       this.voiceKey = voiceKey;
     }
+    if (remember && typeof content === 'string') this.last = { voice: voiceKey, text: content };
     let out = '';
     let n = 0;
     const t0 = this.promptAt;
@@ -443,6 +483,7 @@ export class CallSession {
       for await (const tok of src) {
         if (ac.signal.aborted) return out;
         out += tok;
+        if (remember && typeof content === 'function') this.last = { voice: voiceKey, text: out };
         if (++n === 1 && typeof content === 'function' && t0) this.d.log?.('reply_start', { call: this.callRef, voice: voiceKey, latency_ms: Date.now() - t0 });
         this.d.send({ type: 'text', token: tok, last: false });
       }

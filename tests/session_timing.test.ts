@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CallSession, FILLER_MS, LINES, MAX_CALL_MS, REPLY_DEADLINE_MS } from '../src/session.js';
 import { EMERGENCY_CHECK, EMERGENCY_LINE } from '../src/emergency.js';
+import { BUSY_LINE, CLOSED_LINE } from '../src/cap.js';
 import { loadCase } from '../src/engine.js';
 import { FALLBACK_LINE, MockAdapter, type LlmAdapter } from '../src/llm.js';
 import { DEFAULT_VOICES } from '../src/voices.js';
@@ -227,4 +228,81 @@ describe('a real emergency', () => {
 
 describe('closing the socket', () => {
   it('leaves no timer behind', async () => { const c = call(); await c.setup(); await c.key('1'); c.s.dispose(); expect(vi.getTimerCount()).toBe(0); });
+});
+
+describe('the desk answers questions about the game', () => {
+  it('"repeat that" plays the last line again, in the voice that said it', async () => {
+    const c = call(); await c.setup();
+    let m = c.out.length; await c.say('Repeat that'); expect(c.text(m)).toBe(c.kase.narratorIntro);
+    await c.key('1'); m = c.out.length; await c.say('Where were you?'); const said = c.text(m);
+    m = c.out.length; await c.say('Say that again'); expect(c.text(m)).toBe(said); expect(c.s.voiceKey).toBe('vivian');
+    m = c.out.length; await c.say('Can you repeat that, please?'); expect(c.text(m)).toBe(said);
+    expect(c.s.game.state.vivian!.turns).toBe(1);
+  });
+  it('a silence prompt is not what gets repeated', async () => {
+    const c = call(); await c.setup(); await vi.advanceTimersByTimeAsync(45_000); expect(c.text()).toContain(LINES.silence1);
+    const m = c.out.length; await c.say('Repeat that'); expect(c.text(m)).toBe(c.kase.narratorIntro);
+  });
+  it('a question that is waiting for an answer is still waiting after it is repeated', async () => {
+    const c = call(); await c.setup(); await c.say('I accuse Theo');
+    let m = c.out.length; await c.say('Say that again?'); expect(c.text(m)).toContain('Is that your final answer?');
+    await c.say('Yes, he did it.'); expect(c.s.game.verdict).toMatchObject({ accused: 'theo' });
+    const d = call(); await d.setup(); await d.say('Call the police'); m = d.out.length; await d.say('What did you say?'); expect(d.text(m)).toBe(EMERGENCY_CHECK);
+    m = d.out.length; await d.say('Yes'); expect(d.text(m)).toBe(EMERGENCY_LINE);
+  });
+  it('lists the suspects and explains how to win', async () => {
+    const c = call(); await c.setup(); await c.key('1');
+    let m = c.out.length; await c.say('Who are the suspects?'); expect(c.text(m)).toMatch(/One, Vivian Hale\. Two, Theo Marchetti\. Three, Dolores Finch\./);
+    for (const q of ['How do I win?', 'How do I accuse?']) { m = c.out.length; await c.say(q); expect(c.text(m)).toBe(LINES.howto); }
+    expect(c.s.game.active).toBe('vivian'); expect(c.s.game.state.vivian!.turns).toBe(0);
+  });
+  it('"It\'s Theo" gets the hint once, then goes to the suspect', async () => {
+    const c = call(); await c.setup(); await c.key('1');
+    let m = c.out.length; await c.say('It\'s Theo'); expect(c.text(m)).toBe(LINES.hint);
+    m = c.out.length; await c.say('It\'s Theo'); expect(c.text(m)).not.toContain('I accuse'); expect(c.s.voiceKey).toBe('vivian'); expect(c.s.game.over).toBe(false);
+  });
+});
+
+describe('unclear answers to the confirmation', () => {
+  it('ask again and never end the game', async () => {
+    const c = call(); await c.setup(); await c.key('1'); await c.say('I accuse Theo');
+    for (const t of ['Yes, but...', 'Yeah, no', 'No wait, yes', 'Maybe']) { const m = c.out.length; await c.say(t); expect(c.text(m)).toBe('You are accusing Theo. Is that your final answer? Say yes to close the case, or no to keep asking.'); expect(c.s.game.over).toBe(false); }
+    const m = c.out.length; await c.say('No, Dolores.'); expect(c.text(m)).toBe('You are accusing Dolores. Is that your final answer?');
+    await c.say('Yes, she did it.'); expect(c.s.game.verdict).toMatchObject({ accused: 'dolores' });
+  });
+  it('a clear request after the yes-word is followed instead', async () => {
+    const c = call(); await c.setup(); await c.key('1'); await c.say('I accuse Theo'); await c.say('Yes, but first let me talk to Dolores');
+    expect(c.s.game.active).toBe('dolores'); expect(c.s.game.over).toBe(false); await c.say('yes'); expect(c.s.game.over).toBe(false);
+  });
+});
+
+describe('messages that arrive right behind the setup', () => {
+  const raw = (o: object) => JSON.stringify(o);
+  it('wait for it and are handled in order', async () => {
+    const c = call();
+    void c.s.onMessage(raw({ type: 'setup', callSid: 'CA1', customParameters: {} }));
+    void c.s.onMessage(raw({ type: 'info', name: 'x' })); void c.s.onMessage(raw({ type: 'dtmf', digit: '2' })); void c.s.onMessage(raw({ type: 'prompt', voicePrompt: 'Let me talk to Dolores', last: true }));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(c.closed()).toBe(false); expect(c.text().startsWith(c.kase.narratorIntro)).toBe(true);
+    expect(c.logs.filter((l) => l.msg === 'suspect_switch').map((l) => l.to)).toEqual(['theo', 'dolores']);
+  });
+  it('a first message that is not setup still closes the socket, and nothing queued behind a refused setup is answered', async () => {
+    const c = call(); void c.s.onMessage(raw({ type: 'dtmf', digit: '1' })); await vi.advanceTimersByTimeAsync(0); expect(c.closed()).toBe(true); expect(c.out).toHaveLength(0);
+    const out: Outbound[] = []; let closed = false;
+    const s = new CallSession({ send: (m) => out.push(m), close: () => { closed = true; }, llm: new MockAdapter(), kase: loadCase(), voices: DEFAULT_VOICES, dev: false, secret: 'k' });
+    void s.onMessage(raw({ type: 'setup', callSid: 'CA1', customParameters: { token: 'bad' } })); void s.onMessage(raw({ type: 'prompt', voicePrompt: 'hello', last: true })); await vi.advanceTimersByTimeAsync(0);
+    expect(closed).toBe(true); expect(out).toHaveLength(0);
+  });
+});
+
+describe('a call refused at the last moment', () => {
+  it.each([['busy', BUSY_LINE], ['closed', CLOSED_LINE]] as const)('%s: hears why, in full, then the line hangs up', async (room, line) => {
+    const out: { m: Outbound; t: number }[] = []; const t0 = Date.now(); let closed = false;
+    const s = new CallSession({ send: (m) => out.push({ m, t: Date.now() - t0 }), close: () => { closed = true; }, llm: new MockAdapter(), kase: loadCase(), voices: DEFAULT_VOICES, dev: true, secPerWord: 0.42, onAccepted: () => room });
+    void s.onMessage(JSON.stringify({ type: 'setup', callSid: 'CA1', customParameters: {} })); void s.onMessage(JSON.stringify({ type: 'prompt', voicePrompt: 'hello', last: true }));
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(out.map(({ m }) => m)).toEqual([{ type: 'text', token: line, last: true, interruptible: false }, { type: 'end' }]);
+    expect(out[1]!.t).toBeGreaterThan(line.split(' ').length * 420); expect(out[1]!.t).toBeLessThan(10_000);
+    expect(closed).toBe(true); expect(s.ready).toBe(false); expect(vi.getTimerCount()).toBe(0);
+  });
 });

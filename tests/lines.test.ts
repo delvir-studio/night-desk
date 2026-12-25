@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
-import { BUSY_TWIML, CLOSED_TWIML, HANGUP_TWIML, MinuteCap } from '../src/cap.js';
+import { BUSY_LINE, BUSY_TWIML, CLOSED_LINE, CLOSED_TWIML, HANGUP_TWIML, MinuteCap } from '../src/cap.js';
 import { listCaseFiles } from '../src/cases.js';
 import { loadCase } from '../src/engine.js';
-import { buildServer, speechHints, type ServerConfig } from '../src/server.js';
+import { buildServer, isSignedRelayPath, MAX_LIVE_CALLS, relayPath, speechHints, type ServerConfig } from '../src/server.js';
 import { computeTwilioSignature, makeSessionToken } from '../src/signature.js';
 
 const TOKEN = 'test-token';
@@ -18,7 +18,7 @@ async function server(extra: Partial<ServerConfig> = {}) {
   app = buildServer({ publicUrl: PUB, authToken: TOKEN, dev: false, cap, ...extra });
   await app.listen({ port: 0, host: '127.0.0.1' });
   const port = (app.server.address() as { port: number }).port;
-  const dial = (from?: string) => new Promise<WebSocket>((res, rej) => { const w = new WebSocket(`ws://127.0.0.1:${port}/relay`, { headers: from ? { 'x-forwarded-for': from } : {} }); open.push(w); w.on('open', () => res(w)); w.on('error', rej); });
+  const dial = (from?: string, path = '/relay') => new Promise<WebSocket>((res, rej) => { const w = new WebSocket(`ws://127.0.0.1:${port}${path}`, { headers: from ? { 'x-forwarded-for': from } : {} }); open.push(w); w.on('open', () => res(w)); w.on('error', rej); });
   /** Resolves with the first words the desk says, or null when the socket closes without any. */
   const phone = async (n: number, from?: string) => {
     const w = await dial(from);
@@ -78,7 +78,7 @@ describe('sockets that are not calls', () => {
     const s = await server({ maxConnections: 2 });
     for (let i = 0; i < 8; i++) await s.dial();
     expect((await s.phone(1)).said).toBeTruthy(); expect((await s.phone(2)).said).toBeTruthy();
-    expect((await s.phone(3)).said).toBeNull();
+    expect((await s.phone(3)).said).toBe(BUSY_LINE);
     expect((await s.post('/voice', { CallSid: sid(4), From: 'x' })).body).toBe(BUSY_TWIML);
   });
 });
@@ -99,14 +99,74 @@ describe('the daily cap counts calls in progress', () => {
     const stop = cap.start(); t += 5 * 60_000; stop();
     expect(cap.usedMinutes()).toBe(3);
   });
-  it('refuses a new call while the calls using the last minutes are still up', async () => {
+  it('admits a call only while its 20 minutes, and what the live calls may still use, fit in the day', () => {
+    let t = Date.UTC(2030, 0, 1, 1);
+    const cap = new MinuteCap(60, undefined, () => t);
+    const stops = [cap.start(), cap.start()];
+    expect(cap.room()).toBe('ok'); stops.push(cap.start()); expect(cap.room()).toBe('busy');
+    t += 5 * 60_000; expect(cap.room()).toBe('busy'); // 15 used, 45 still held
+    for (const s of stops) s(); expect(cap.room()).toBe('ok');
+    cap.addSeconds(25 * 60); expect(cap.room()).toBe('ok'); cap.addSeconds(1); expect(cap.room()).toBe('closed');
+  });
+  it('20 callers with 0.1 minutes left are all refused', () => {
+    const cap = new MinuteCap(180); cap.addSeconds(179.9 * 60);
+    for (let i = 0; i < 20; i++) expect(cap.room()).toBe('closed');
+  });
+  it('a full day of callers who all stay the full 20 minutes never passes the cap', () => {
+    let t = Date.UTC(2030, 0, 1);
+    const cap = new MinuteCap(180, undefined, () => t); const live: { stop: () => void; until: number }[] = []; let calls = 0;
+    for (let min = 0; min < 1439; min++, t += 60_000) {
+      for (const c of live.splice(0)) if (c.until <= t) c.stop(); else live.push(c);
+      while (live.length < MAX_LIVE_CALLS && cap.room() === 'ok') { calls++; live.push({ stop: cap.start(), until: t + 20 * 60_000 }); }
+    }
+    expect(calls).toBe(9); expect(cap.usedMinutes()).toBeCloseTo(180);
+  });
+  it('a cap below one reserve still takes one call at a time', () => { const cap = new MinuteCap(5); const stop = cap.start(); expect(cap.room()).toBe('busy'); stop(); expect(cap.room()).toBe('ok'); expect(new MinuteCap(0).room()).toBe('closed'); });
+  it('the webhook and the socket both apply it, and a caller refused at the socket hears why', async () => {
     let t = Date.UTC(2030, 0, 1, 12);
-    const s = await server({ cap: new MinuteCap(10, undefined, () => t) });
-    await s.phone(1); await s.phone(2);
-    expect((await s.post('/voice', { CallSid: sid(3), From: 'x' })).body).toContain('<ConversationRelay');
-    t += 5 * 60_000;
-    expect((await s.post('/voice', { CallSid: sid(3), From: 'x' })).body).toBe(CLOSED_TWIML);
-    expect((await s.phone(3)).said).toBeNull();
+    const s = await server({ cap: new MinuteCap(40, undefined, () => t) });
+    const voice = async () => (await s.post('/voice', { CallSid: sid(3), From: String(Math.random()) })).body;
+    expect(await voice()).toContain('<ConversationRelay');
+    const a = await s.phone(1); const b = await s.phone(2);
+    expect(await voice()).toBe(BUSY_TWIML); expect((await s.phone(3)).said).toBe(BUSY_LINE);
+    t += 11 * 60_000;
+    expect(await voice()).toBe(CLOSED_TWIML); expect((await s.phone(4)).said).toBe(CLOSED_LINE);
+    a.w.close(); b.w.close();
+  });
+  it('the fifth caller at once hears the busy line', async () => {
+    const s = await server({ cap: new MinuteCap(1000) });
+    for (let i = 1; i <= MAX_LIVE_CALLS; i++) expect((await s.phone(i)).said).not.toBe(BUSY_LINE);
+    expect(MAX_LIVE_CALLS).toBe(4); expect((await s.phone(9)).said).toBe(BUSY_LINE); expect(s.cap.liveCalls()).toBe(4);
+    expect((await s.post('/voice', { CallSid: sid(10), From: 'x' })).body).toBe(BUSY_TWIML);
+  });
+});
+
+describe('a flood between a call\'s connect and its setup', () => {
+  it('70 sockets from 70 addresses do not push out a socket opened with the signed address from the TwiML', async () => {
+    const s = await server();
+    const body = (await s.post('/voice', { CallSid: sid(1), From: 'x' })).body;
+    const path = /url="wss:\/\/[^/]+(\/[^"]+)"/.exec(body)![1]!;
+    const w = await s.dial('10.1.1.1', path);
+    const first = await s.dial('10.1.1.2');
+    for (let i = 0; i < 70; i++) await s.dial(`10.0.0.${i}`);
+    await closed(first);
+    const said = new Promise((res) => { w.on('message', (d) => { const m = JSON.parse(d.toString()); if (m.token) res(m.token); }); w.on('close', () => res(null)); });
+    w.send(JSON.stringify({ type: 'setup', callSid: sid(1), customParameters: { token: /name="token" value="([^"]+)"/.exec(body)![1] } }));
+    expect(await said).toBeTruthy();
+  });
+  it('only an address signed for that call, and not expired, is trusted; it is still closed if no setup follows', async () => {
+    const good = relayPath(TOKEN, sid(1));
+    expect(isSignedRelayPath(TOKEN, good)).toBe(true);
+    for (const bad of ['/relay', good.replace(sid(1), sid(2)), good.slice(0, -1) + (good.endsWith('0') ? '1' : '0'), relayPath('other', sid(1)), relayPath(TOKEN, sid(1), Date.now() - 400_000), good + '/x', '/relay/%2e/1.a']) expect(isSignedRelayPath(TOKEN, bad)).toBe(false);
+    const s = await server({ setupTimeoutMs: 150 }); await closed(await s.dial('10.0.0.1', good)); expect(s.cap.usedMinutes()).toBe(0);
+  });
+  it('setup and the next messages written in one chunk are all taken', async () => {
+    const s = await server(); const w = await s.dial('10.0.0.1', relayPath(TOKEN, sid(1))); let text = ''; w.on('message', (d) => { text += JSON.parse(d.toString()).token ?? ''; });
+    const sock = (w as unknown as { _socket: { cork(): void; uncork(): void } })._socket;
+    sock.cork(); w.send(JSON.stringify({ type: 'setup', callSid: sid(1), customParameters: { token: makeSessionToken(TOKEN, sid(1)) } }));
+    w.send(JSON.stringify({ type: 'dtmf', digit: '1' })); w.send(JSON.stringify({ type: 'prompt', voicePrompt: 'recap', last: true })); sock.uncork();
+    for (let i = 0; i < 100 && !text.includes('So far'); i++) await pause(10);
+    expect(text).toContain('Night Desk.'); expect(text).toContain('So far'); expect(w.readyState).toBe(w.OPEN);
   });
 });
 

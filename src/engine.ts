@@ -49,7 +49,7 @@ export interface TurnPlan { suspectId: string; mood: Mood; clueId?: string; scri
 export interface Verdict { correct: boolean; accused: string; text: string; cluesFound: number }
 export type Route =
   | { kind: 'switch'; id: string } | { kind: 'accuse'; id: string } | { kind: 'accuse-unknown' }
-  | { kind: 'recap' } | { kind: 'briefing' } | { kind: 'say' };
+  | { kind: 'recap' } | { kind: 'briefing' } | { kind: 'repeat' } | { kind: 'suspects' } | { kind: 'howto' } | { kind: 'hint' } | { kind: 'say' };
 
 export function createGame(kase: CaseFile): Game {
   const state: Record<string, SuspectState> = {};

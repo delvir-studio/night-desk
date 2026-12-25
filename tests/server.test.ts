@@ -38,7 +38,7 @@ describe('POST /voice', () => {
     expect((await post(app, 'bad')).statusCode).toBe(403);
     const ok = await post(app, computeTwilioSignature(TOKEN, `${PUB}/voice`, params));
     expect(ok.statusCode).toBe(200);
-    expect(ok.body).toContain('<ConversationRelay url="wss://night.example.test/relay"');
+    expect(ok.body).toMatch(new RegExp(`<ConversationRelay url="wss://night\\.example\\.test/relay/${SID}/[0-9]+\\.[0-9a-f]{64}"`));
     expect(ok.body).toContain('<Parameter name="token"');
   });
   it('adds a dual-channel recording only when record is on', async () => {
