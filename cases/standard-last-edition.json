@@ -76,6 +76,12 @@
         "pressman",
         "mister dellacroix"
       ],
+      "mishears": [
+        "guss",
+        "augustus",
+        "della croix",
+        "delacroix"
+      ],
       "voice": "gus",
       "personality": "Broad, gruff pressman. Proud of his machines, short-tempered, distrusts reporters.",
       "alibi": "Says he was on the press floor from midnight, running the final edition.",
@@ -160,6 +166,12 @@
         "crime reporter",
         "miss vance"
       ],
+      "mishears": [
+        "lorne",
+        "laurna",
+        "lorena",
+        "miss vants"
+      ],
       "voice": "lorna",
       "personality": "Sharp-tongued crime reporter. Quick, sarcastic, nervous when pressed for sources.",
       "alibi": "Says she was typing at her desk upstairs from midnight until the scream.",
@@ -242,6 +254,13 @@
         "quill",
         "proofreader",
         "miss quill"
+      ],
+      "mishears": [
+        "mable",
+        "maple",
+        "maybelle",
+        "may bell",
+        "miss quell"
       ],
       "voice": "mabel",
       "personality": "Prim, watchful proofreader. Dry, patient, notices everything, hates raised voices.",

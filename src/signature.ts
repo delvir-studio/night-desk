@@ -15,9 +15,11 @@ export function validateTwilioSignature(authToken: string, url: string, params: 
   return safeEq(computeTwilioSignature(authToken, url, params), header);
 }
 
+export const TOKEN_TTL_S = 300;
+
 /** Short-lived token binding a WebSocket session to a call the webhook accepted. */
 export function makeSessionToken(secret: string, callSid: string, nowMs = Date.now()): string {
-  const exp = Math.floor(nowMs / 1000) + 300;
+  const exp = Math.floor(nowMs / 1000) + TOKEN_TTL_S;
   const mac = createHmac('sha256', secret).update(`${callSid}.${exp}`).digest('hex');
   return `${exp}.${mac}`;
 }

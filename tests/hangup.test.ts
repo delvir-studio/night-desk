@@ -1,6 +1,6 @@
 import { describe as d2, it as i2, expect as e2, vi } from 'vitest';
-import { CallSession as Session } from '../src/session';
-import { loadCase } from '../src/engine';
+import { CallSession as Session } from '../src/session.js';
+import { loadCase } from '../src/engine.js';
 d2('hang-up waits for the verdict to play', () => {
   i2('sends end only after the estimated speech time', async () => {
     vi.useFakeTimers();

@@ -34,11 +34,12 @@ describe('AnthropicAdapter', () => {
     expect(MODEL).toBe('claude-haiku-5-5');
     expect(p.thinking).toEqual({ type: 'disabled' });
     expect(p.output_config).toEqual({ effort: 'low' });
-    expect(p.max_tokens).toBe(400);
+    expect(p.max_tokens).toBe(80);
     for (const k of ['temperature', 'top_p', 'top_k']) expect(p).not.toHaveProperty(k);
     const sys = p.system as Array<{ text: string; cache_control?: unknown }>;
-    expect(sys[0]).toMatchObject({ text: 'STABLE case file', cache_control: { type: 'ephemeral' } });
-    expect(sys[1]!.cache_control).toBeUndefined();
+    expect(sys.map((b) => b.text)).toEqual(['STABLE case file', 'Mood now: calm']);
+    // No caching is requested, and none is claimed in the write-up.
+    expect(JSON.stringify(sys)).not.toContain('cache_control');
     const m = p.messages as Array<{ role: string }>;
     expect(m[m.length - 1]!.role).toBe('user');
   });
@@ -54,6 +55,18 @@ describe('AnthropicAdapter', () => {
     const { client } = fakeClient([], 'end_turn', err);
     expect(await collect(new AnthropicAdapter({ client, log }).generate(msgs))).toEqual([FALLBACK_LINE]);
     expect(log).toHaveBeenCalledWith('llm_error', { type: 'rate_limit' });
+    expect(JSON.stringify(log.mock.calls)).not.toContain('secret detail');
+  });
+});
+
+describe('a reply that breaks off', () => {
+  it('throws after the first words so the session can close the sentence, without provider detail', async () => {
+    const stream = vi.fn(() => ({ async *[Symbol.asyncIterator]() { yield delta('I was at'); throw new Error('secret detail'); }, finalMessage: async () => ({}) }));
+    const log = vi.fn();
+    const got: string[] = [];
+    const run = async () => { for await (const t of new AnthropicAdapter({ client: { messages: { stream } } as unknown as Anthropic, log }).generate(msgs)) got.push(t); };
+    await expect(run()).rejects.toMatchObject({ name: 'broken_reply', message: '' });
+    expect(got).toEqual(['I was at']);
     expect(JSON.stringify(log.mock.calls)).not.toContain('secret detail');
   });
 });

@@ -11,7 +11,7 @@ Call **+1 848-217-4529** from a normal phone line. Quiet room. Speak normally.
 7. Say: **"Tell me everything about that night, start to finish."**
 8. While she is still talking, cut in on purpose: **"Stop. Answer the question."**
 9. Let her answer. Then say: **"Did you hear Desmond yelling about the books?"**
-10. Say: **"I accuse Odette Marsh."** Listen to the ending. Then hang up.
+10. Say: **"I accuse Odette Marsh."** When asked if that is your final answer, say **"Yes."** Listen to the ending. Then hang up.
 
 ## Tips
 - When they stop talking, answer right away. No long pauses.

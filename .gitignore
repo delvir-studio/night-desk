@@ -13,3 +13,4 @@ video/renders/
 video/.hyperframes/
 video/node_modules/
 media/demo/*.mp4
+.review/

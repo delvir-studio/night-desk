@@ -4,9 +4,12 @@ const CUES = /\b(eyes?|hands?|fingers?|voice|jaw|smiles?|earring|bristles?|flinc
 const THIRD = /^(she|he|her|his)\b/i;
 const PARTICIPLE = /^[A-Z][a-z]+(ed|ing)\b/;
 const MAX_HOLD = 160;
+/** A bracket still open after this many characters was never going to close. */
+const MAX_SPAN = 120;
 
 export class SpeechFilter {
   private closer: string | null = null;
+  private span = '';
   private lead = true;
   private buf = '';
   private readonly names: RegExp;
@@ -19,12 +22,26 @@ export class SpeechFilter {
   private strip(tok: string): string {
     let out = '';
     for (const ch of tok) {
-      if (this.closer) { if (ch === this.closer) this.closer = null; continue; }
+      if (this.closer) {
+        if (ch === this.closer) { this.closer = null; this.span = ''; continue; }
+        this.span += ch;
+        if (this.span.length > MAX_SPAN) out += this.unclosed();
+        continue;
+      }
       const c = CLOSERS[ch];
       if (c) { this.closer = c; continue; }
+      if (ch === ')' || ch === ']') continue;
       out += ch;
     }
     return out;
+  }
+
+  /** The bracket never closed: drop its own sentence and give back what came after it. */
+  private unclosed(): string {
+    const held = this.span;
+    this.closer = null; this.span = '';
+    const m = /^[^.!?\n]*(?:[.!?]+(?=\s|$)|\n)\s*/.exec(held);
+    return m ? this.strip(held.slice(m[0].length)) : '';
   }
 
   private narration(s: string): boolean {
@@ -44,8 +61,9 @@ export class SpeechFilter {
     return THIRD.test(w) || this.names.test(w) || PARTICIPLE.test(w) || /^Interrupt/.test(w);
   }
 
-  push(tok: string): string {
-    const clean = this.strip(tok);
+  push(tok: string): string { return this.accept(this.strip(tok)); }
+
+  private accept(clean: string): string {
     if (!this.lead) return clean;
     this.buf += clean;
     for (;;) {
@@ -61,10 +79,12 @@ export class SpeechFilter {
   }
 
   flush(): string {
-    if (!this.lead) return '';
+    let head = '';
+    while (this.closer) head += this.accept(this.unclosed());
+    if (!this.lead) return head;
     this.lead = false;
     const b = this.buf.trimStart(); this.buf = '';
-    return this.narration(b) ? '' : b;
+    return head + (this.narration(b) ? '' : b);
   }
 }
 

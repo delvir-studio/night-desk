@@ -62,3 +62,18 @@ The Launch Checklist is written for web products. It is applied here where it fi
 3. "first/second/third suspect" ignored once a suspect was active.
 4. Throwing model adapter produced silence instead of the fallback line.
 5. Restart lost in-flight call minutes from the daily cap.
+
+## 5. Changes after this walk (branch review-fixes, 2026-12-25, not yet deployed)
+The table above is the 2026-12-15 record. These rows have changed since:
+- 1.5, 1.6, 3.5: setup deadline is 5 s; idle sockets are limited apart from real calls (8 per address, 64 in total, oldest dropped first); 4 verified calls at once; a fifth caller hears the busy line.
+- 2.3, 2.4, 2.7, 2.8: a suspect is switched only on an outright request; an accusation is confirmed once (`tests/routing.test.ts`).
+- 2.9: empty, broken, slow and stalled replies all end in a spoken line (`tests/session_timing.test.ts`).
+- 2.10, 3.3: the daily cap counts calls in progress, holds 20:45 for each live call before admitting another, and is saved every 15 s.
+- 2.11, 2.13: the 20-minute limit and the silence hang-up run on timers, with an absolute stop at 20:45 in every state.
+- Emergency wording, as shipped: rules read the words and choose the fixed line, the question "Is this a real emergency?" when a phrase could be either, or nothing. For what they pass on, the suspects are told to step out of the story themselves when a caller seems to be in real trouble. A wider question net exists behind a switch and is off (owner, 2026-12-25). Questions that come from a rule can be asked every time.
+- The pass mark (owner, 2026-12-25) is `tests/emergency_passmark/`. Every one of its 847 sentences of real need gets the fixed line or the question, except the names in `exceptions.txt` (one: "The Christmas tree went up"). Of its 482 lines of game talk at most 5% may get the fixed line and at most 15% the question (now 0% and 2.7%). Misses found later are improvements, not blockers. 2026-12-25: grown from 481 and 463 lines with the reviewer's fifth-round list; the exact lengths are pinned in the test.
+- The rules alone do not cover new wording: of 85 sentences written after they were frozen, they caught 24.
+- The model's danger flag (`MODEL_DANGER_FLAG`) is off by default. It will be switched on only after the paid evaluation in `docs/MODEL_FLAG_EVAL.md` meets its targets: at least 85% of the real-need lines the rules miss flagged, and at most 3% of ordinary turns flagged. That evaluation has not been run.
+- 1.3: each signed call token opens one session; a second socket with it is closed.
+- Every turn reads at most 500 characters (`tests/turn_time.test.ts`).
+- Tests: 1271 in 16 files. Checked in tests and the simulator, not yet on a phone call.

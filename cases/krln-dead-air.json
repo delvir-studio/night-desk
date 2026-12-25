@@ -79,6 +79,13 @@
         "announcer",
         "miss hale"
       ],
+      "mishears": [
+        "vivien",
+        "vivienne",
+        "vivianne",
+        "viv",
+        "miss hail"
+      ],
       "voice": "vivian",
       "personality": "Velvety radio announcer. Poised, performing, brittle when the cameras, or the questions, turn on her.",
       "alibi": "Says she was in the control booth reading station breaks until the silence.",
@@ -161,6 +168,15 @@
         "engineer",
         "sound engineer",
         "mister marchetti"
+      ],
+      "mishears": [
+        "theodore",
+        "thio",
+        "tio",
+        "leo",
+        "teo",
+        "marketti",
+        "marcetti"
       ],
       "voice": "theo",
       "personality": "Wiry, easygoing sound engineer. Friendly, jokes to deflect, goes quiet and exact when cornered.",
@@ -246,6 +262,12 @@
         "sponsor",
         "agent",
         "miss finch"
+      ],
+      "mishears": [
+        "delores",
+        "doloris",
+        "deloris",
+        "dolorous"
       ],
       "voice": "dolores",
       "personality": "Brisk, glossy ad agency agent. Charming, controlling, watches the clock and the room.",

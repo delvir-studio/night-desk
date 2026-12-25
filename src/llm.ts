@@ -1,5 +1,7 @@
 import type { TurnPlan } from './engine.js';
 
+export const FALLBACK_LINE = 'The line crackles... say that again?';
+
 export interface ChatMessage { role: 'system' | 'user' | 'assistant'; content: string }
 export interface GenerateOptions { plan?: TurnPlan; maxTokens?: number; signal?: AbortSignal }
 export interface LlmAdapter {

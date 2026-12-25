@@ -15,7 +15,7 @@ STEPS = json.load(open(os.environ["STEPS_FILE"])) if os.environ.get("STEPS_FILE"
     ["say", "Stop. Answer the question."], ["pause", 2], ["say", "I said, where were you?"], ["pause", 10],
     ["say", "What did you hear that night?"], ["pause", 10], ["say", "Tell me about the rival club contract."], ["pause", 10],
     ["say", "Let me talk to the third suspect."], ["pause", 5], ["say", "Odette, what about the ink on your cuff?"], ["pause", 5],
-    ["say", "I accuse Odette Marsh."], ["pause", 18],
+    ["say", "I accuse Odette Marsh."], ["pause", 5], ["say", "Yes."], ["pause", 18],
 ]
 
 def twiml():

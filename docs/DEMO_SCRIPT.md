@@ -19,9 +19,9 @@ Target length 2:45 (hard limit 3:00). Public on YouTube, uploaded to the Delvir 
 | 0:50 to 1:10 | Caption: "Or just say a name." Name tag changes to Rufus Baptiste. | Caller: "Let me talk to Rufus Baptiste." (new voice) Caller: "Rufus, did anyone owe you money?" |
 | 1:10 to 1:35 | Waveform strip: suspect speaking, then caller cutting in. Caption: "Interrupt a suspect and they lose composure." Show a small composure bar dropping (from the interrupt_reaction log line, overlay added in edit). | Caller presses 1 again to go back to Ines. Ines starts a long answer. Caller cuts in mid-sentence: "Stop. Answer the question." Ines reacts to the cut-off ("flustered", in her reply). Caller cuts in a second time: "I said, where were you?" |
 | 1:35 to 1:55 | Caption: "Rattled suspects let things slip." Clue card slides in: "Vael was shouting about 'the books' at 11:40." | Caller: "What did you hear that night?" Ines, rattled, lets the argument slip. Caller: "Tell me about the rival club contract." Ines cracks and mentions the satchel. |
-| 1:55 to 2:10 | Caption: "Accuse when you are sure." Name tag: Odette Marsh. | Caller: "Let me talk to the third suspect." Then: "Odette, what about the ink on your cuff?" Then: "I accuse Odette Marsh." |
+| 1:55 to 2:10 | Caption: "Accuse when you are sure." Name tag: Odette Marsh. | Caller: "Let me talk to the third suspect." Then: "Odette, what about the ink on your cuff?" Then: "I accuse Odette Marsh." The desk asks if that is the final answer: "Yes." |
 | 2:10 to 2:20 | Verdict text as caption while the narrator speaks. Caption: "Right call. Case closed." | Narrator reads the verdict. |
-| 2:20 to 2:50 | Architecture diagram `docs/architecture.svg`, built up in three passes with a highlight that follows the call. Pass 1 (0 to 10 s): caller, Twilio number, POST /voice with signature check, TwiML. Pass 2 (10 to 20 s): WebSocket /relay, the case engine (composure, trust, clues, interrupts), the Haiku streaming adapter with prompt caching, voice switching per suspect. Pass 3 (20 to 30 s): daily minute cap, structured logs; overlay "first words in about half a second (median 489 ms, server side)". | Voice-over, plain: "Twilio Conversation Relay handles speech and barge-in. Our server checks the signature, runs the case engine, and streams Claude Haiku 5.5 replies token by token, with the case file cached. Each suspect gets their own voice, switched mid-call. A daily cap keeps the free line safe. Everything is logged as structured events." |
+| 2:20 to 2:50 | Architecture diagram `docs/architecture.svg`, built up in three passes with a highlight that follows the call. Pass 1 (0 to 10 s): caller, Twilio number, POST /voice with signature check, TwiML. Pass 2 (10 to 20 s): WebSocket /relay, the case engine (composure, trust, clues, interrupts), the Haiku streaming adapter, voice switching per suspect. Pass 3 (20 to 30 s): daily minute cap, structured logs; overlay "first words in about half a second (median 489 ms, server side)". | Voice-over, plain: "Twilio Conversation Relay handles speech and barge-in. Our server checks the signature, runs the case engine, and streams Claude Haiku 5.5 replies token by token. Each suspect gets their own voice, switched mid-call. A daily cap keeps the free line safe. Everything is logged as structured events." |
 | 2:50 to 2:55 | Number large, centered. Caption: "Call +1 848-217-4529. Free. A new case every day." | Close, voice-over: "Night Desk. Call and find out who did it." |
 | 2:55 to 3:00 | Delvir Studio end card, static, dark background, wordmark text only. | None. |
 
@@ -37,7 +37,7 @@ Total must read 2:55 at most. If the cut runs long, trim the Rufus beat (0:50 to
 7. "Tell me about the rival club contract."
 8. "Let me talk to the third suspect."
 9. "Odette, what about the ink on your cuff?"
-10. "I accuse Odette Marsh."
+10. "I accuse Odette Marsh." Then, when the desk asks, "Yes."
 
 ## Notes
 - The correct culprit in this case is Odette Marsh (case file `cases/halcyon-room.json`). The ordering above lets the clues land before the accusation.

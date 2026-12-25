@@ -38,7 +38,7 @@ describe('POST /voice', () => {
     expect((await post(app, 'bad')).statusCode).toBe(403);
     const ok = await post(app, computeTwilioSignature(TOKEN, `${PUB}/voice`, params));
     expect(ok.statusCode).toBe(200);
-    expect(ok.body).toContain('<ConversationRelay url="wss://night.example.test/relay"');
+    expect(ok.body).toMatch(new RegExp(`<ConversationRelay url="wss://night\\.example\\.test/relay/${SID}/[0-9]+\\.[0-9a-f]{64}"`));
     expect(ok.body).toContain('<Parameter name="token"');
   });
   it('adds a dual-channel recording only when record is on', async () => {
@@ -48,7 +48,7 @@ describe('POST /voice', () => {
     await app.close();
     app = buildServer({ publicUrl: PUB, authToken: TOKEN, dev: false, record: true });
     const b = (await post(app, sig)).body;
-    expect(b).toContain('<Start><Recording track="both" channels="dual"/></Start><Connect>');
+    expect(b).toContain('<Start><Recording track="both" channels="dual"/></Start><Connect ');
     expect(configFromEnv({ NODE_ENV: 'development', RECORD_CALLS: '1' }).record).toBe(true);
     expect(configFromEnv({ NODE_ENV: 'development' }).record).toBe(false);
   });
@@ -82,6 +82,9 @@ describe('websocket call', () => {
     await waitLast(3);
     ws.send(JSON.stringify({ type: 'prompt', voicePrompt: 'I accuse Odette Marsh', last: true }));
     await waitLast(4);
+    expect(msgs.some((m) => m.type === 'end')).toBe(false);
+    ws.send(JSON.stringify({ type: 'prompt', voicePrompt: 'Yes.', last: true }));
+    await waitLast(5);
     const voices = msgs.filter((m) => m.type === 'language').map((m) => m.voice);
     expect(voices).toEqual(['en-US-Chirp3-HD-Orus', 'en-US-Journey-F', 'en-US-Chirp3-HD-Orus']);
     const text = msgs.filter((m) => m.type === 'text').map((m) => m.token).join('');
