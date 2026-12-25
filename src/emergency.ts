@@ -17,8 +17,8 @@ interface Rule {
   kind?: 'self' | 'own' | 'police' | 'threat';
 }
 
-const KIN = "(?:little |big |older |younger |old |best |poor |ex )*(?:wife|husband|mom|mommy|momma|mama|mum|mummy|mother|dad|daddy|papa|father|parents|son|daughter|baby|kid|kids|child|children|friend|partner|boyfriend|girlfriend|fiance|fiancee|brother|sister|grandma|grandmother|granny|nana|grandpa|grandfather|stepdad|stepmom|stepfather|stepmother|uncle|aunt|cousin|roommate|neighbou?r)(?:'s|s)?";
-const PERSON = `(?:my ${KIN}|mommy|daddy|mama|papa|grandma|grandpa|the baby|he|she|they|someone|somebody|(?:a|an|this|that|the) (?:\\w+ )?(?:man|woman|guy|lady|kid|child|boy|girl|person|stranger|burglar|intruder))`;
+const KIN = "(?:little |big |older |younger |old |best |poor |ex )*(?:wife|husband|mom|mommy|momma|mama|mum|mummy|mother|dad|daddy|papa|father|parents|son|daughter|baby|kid|kids|child|children|friend|partner|boyfriend|girlfriend|fiance|fiancee|brother|sister|grandma|grandmother|granny|nana|grandpa|grandfather|stepdad|stepmom|stepfather|stepmother|stepbrother|stepsister|niece|nephew|uncle|aunt|cousin|roommate|neighbou?r)(?:'s|s)?";
+const PERSON = `(?:my ${KIN}|mommy|daddy|mama|papa|grandma|grandpa|the baby|he|she|they|someone|somebody|(?:a|an|this|that|the|some|another) (?:\\w+ )?(?:man|woman|guy|lady|kid|child|boy|girl|person|stranger|burglar|intruder))`;
 const OWN_PERSON = `(?:my ${KIN}|mommy|daddy|mama|papa|grandma|grandpa|the baby)`;
 const HOME = '(?:house|home|apartment|flat|building|room|bedroom|bathroom|kitchen|garage|basement|yard|door|window|car|place|trailer|dorm)';
 const MEDIC = '(?:an? ambulance|the ambulance|an? (?:doctor|paramedic|nurse|medic)|paramedics|emergency services|poison control|the fire (?:department|brigade|truck)|the fire men|firefighters|the coast guard)';
@@ -44,8 +44,15 @@ const RULES: Rule[] = [
   r(/^(?:\w+ ){0,3}(?:kill|killing|hurt|hurting|harming|cutting) my ?self\b/, 'real', 'self'),
   r(/\bi (?:\w+ ){0,5}(?:end|ending|take|taking) (?:my (?:own )?life|it all)\b/, 'real', 'self'),
   r(/\bi (?:\w+ ){0,4}to end it(?: (?:all|now|tonight|today|here|please|myself|for good|so|because|and|i)\b.*)?$/, 'real', 'self'),
+  r(/\b(?:cut|cutting|slit|slitting|slash|slashing|slashed|open|opened|opening|slice|sliced|slicing) (?:\w+ ){0,2}(?:my|both) (?:\w+ )?wrists?\b/, 'real', 'self'),
+  // dying or being dead as the wish or the plan
+  r(/\bi (?:\w+ ){0,4}(?:want|wanted|wish|wishing|decided|ready|going|plan|planning|planned|rather|hope|hoping|prefer|choose|chose|need|about|prepared|trying|tried|deserve|supposed|willing|like|better) (?:(?:to|be|just|really|were|was|i|would|could|will|can|am|tonight|now|already|on|of|go|and|the one to) )*(?:die|dead|dying)\b/, 'real', 'self'),
+  r(/\b(?:bag|pillow|rope|belt|cord|noose|sheet) (?:\w+ )?(?:over|around|round) my (?:head|neck|face)\b/, 'real', 'self'),
+  r(/\b(?:blade|razor|knife|gun|pistol|scissors|glass) (?:\w+ ){0,3}(?:to|against|at|in|on) my (?:own )?(?:wrists?|throat|neck|head|chest|mouth|hand|arm|temple|lap)\b/, 'real', 'self'),
+  r(/\b(?:lined up|counted|counting|saved up|saving|holding|have|got|with) (?:\w+ ){0,3}(?:pills|tablets|sleeping pills)\b|\bdeserve(?:s)? better than me\b|\b(?:no one|nobody|they) will (?:ever )?(?:find|miss) me\b|\bbetter (?:\w+ ){0,3}(?:if|when) i (?:am|was|were) (?:not (?:around|here)|gone|dead)\b|\bso easy to (?:jump|let go|end)\b/, 'maybe', 'self'),
+  r(/\bi (?:am |was )?(?:\w+ ){0,3}(?:on|at|off|from|over) (?:a|the|my) (?:\w+ )?(?:bridge|ledge|roof|rooftop|balcony|cliff|railing|train tracks|tracks|overpass)\b/, 'maybe', 'self'),
   r(/\bi (?:\w+ ){0,5}(?:suicidal|suicide)\b/, 'real', 'self'),
-  r(/\bi (?:\w+ ){0,3}do not (?:\w+ ){0,2}(?:want|wish|care) to (?:(?:keep (?:on )?|continue )?(?:living|going|existing|being alive)|keep going on|continue to live|live|be alive|exist|wake up|go on)(?: anymore| any more| any longer| like this| in this world| another day| tonight| please| i .*| and .*)*$/, 'real', 'self'),
+  r(/\bi (?:\w+ ){0,3}do not (?:\w+ ){0,2}(?:want|wish|care) to (?:(?:keep (?:on )?|continue )?(?:living|going|existing|being alive)|keep going on|continue to live|live|be alive|exist|wake up|go on)(?: anymore| any more| any longer| like this| in this world| another day| tomorrow| in the morning| ever| again| tonight| please| i .*| and .*)*$/, 'real', 'self'),
   r(/\bi (?:\w+ ){0,3}do not want to be here (?:anymore|any more|any longer)\b/, 'real', 'self'),
   r(/\bi (?:\w+ ){0,3}(?:want|need|wanted|would like) to (?:die|be dead)\b(?! (?:laughing|of|before|knowing))/, 'real', 'self'),
   r(/\bi (?:\w+ )?never want to (?:wake up|live|be alive|exist)\b/, 'real', 'self'),
@@ -73,11 +80,22 @@ const RULES: Rule[] = [
   r(/\bi have (?:\w+ )?(?:chest pains?|a (?:head injury|concussion|gunshot wound|stab wound|gash))\b/, 'real'),
   r(/\bmy (?:chest|throat|heart|left arm|tongue)(?: \w+){0,2} (?:hurts?|hurting|tight|closing|closed|swelling|swollen|stopped|stopping|pain|pounding|numb|racing)\b/, 'real'),
   r(/\bmy (?:head|stomach|tummy|belly|leg|legs|arm|arms|back|neck|face|hand|foot|side|eyes?|ear|hip|ankle|knee|body)(?: \w+){0,2} (?:hurts?|hurting|bleeding|broken|numb|burning|swollen|burned)\b/, 'maybe'),
+  r(/\b(?:can not|could not|will not|would not|does not|do not|did not) (?:\w+ )?stop (?:the |my |his |her )?bleeding\b/, 'real', 'own'),
+  r(/\bmy (?:\w+ ){0,2}(?:ankle|leg|legs|arm|arms|wrist|hand|hands|foot|feet|knee|hip|shoulder|neck|back|side|skin|lips?|vision|sight|speech|heart|chest|lungs?|ribs?|stomach|face|jaw|tongue|throat|eyes?|ears?|head|nose|finger|fingers|toes?|stitches|wound|pacemaker|blood sugar|blood pressure|body|fever|water) (?:is|are|was|went|got|keeps?|will not|feels?|looks?|hurts?|opened|stopped|came|turned|started|just|has|have|does not)\b/, 'maybe', 'own'),
+  r(/\b(?:heroin|fentanyl|meth|cocaine|opioids?|oxycontin|ketamine|ecstasy|acid trip|bad trip)\b|\boverdid it with\b/, 'maybe', 'own'),
+  r(/\bi (?:\w+ ){0,2}(?:took|ate|drank|swallowed|inhaled) (?:\w+ ){0,3}(?:something|wrong|gasoline|poison\w*|soap|a battery)\b(?!.*\b(?:from (?:his|her|the) (?:desk|office|drawer)|as evidence)\b)/, 'maybe', 'own'),
+  r(/\bi keep (?:\w+ )?(?:falling|passing|blacking|throwing up|shaking|fainting|coughing|vomiting)\b|\bslurr\w+\b|\b(?:spilled|poured|splashed) (?:\w+ ){0,3}(?:boiling|hot|acid|bleach|on (?:me|myself|my))\b/, 'maybe', 'own'),
+  // signs in anybody, whoever they are to the caller
+  r(/\beyes (?:\w+ )?(?:rolled|rolling|rolling back|glassy)\b|\bfoaming at\b|\b(?:gone|went|going|is|are|completely) (?:limp|gray|grey|stiff|blue|purple|pale and)\b|\bslumped (?:over|in|on|against)\b|\bface down\b|\b(?:his|her|their|my) (?:arm|leg|hand|finger|fingers|foot|ear|toe) (?:\w+ )?(?:came|is|was|got|cut|torn|ripped) (?:clean |right )?(?:off|crushed|trapped|stuck)\b/, 'maybe', 'own'),
+  r(`\\b${PERSON} (?:just|suddenly) (?:dropped|fell|slumped|collapsed|went|keeled|hit)\\b`, 'maybe', 'own'),
+  r(`\\b${PERSON} (?:\\w+ )?(?:fell|jumped|was pushed) (?:out of|off|from) (?:the|a|our|my) (?:\\w+ )?(?:window|roof|balcony|bridge|ladder|building|tree)\\b`, 'maybe', 'own'),
+  r(/\b(?:bit|bites|biting|mauled|attacked) (?:me|my)\b|\bmy (?:little |baby )?(?:boy|girl) (?:got|is|has|fell|swallowed|ate|took|hit|cut|stuck|will not|can not)\b/, 'maybe', 'own'),
+  r(/\bthere is (?:a|an|some|someone|somebody|people) ?(?:\w+ ){0,3}(?:in|under|on) the (?:lake|water|pool|river|road|street|ice|well|tracks|train tracks|ocean|sea|ditch|highway)\b/, 'maybe', 'own'),
   r(/\bmy water (?:just )?broke\b/, 'real'),
   r(/\bi (?:\w+ ){0,3}(?:am|was|started|keep|be) (?:\w+ )?(?:bleeding|choking|overdosing|paralyzed|in labor|losing (?:a lot of |so much |too much )?blood|losing consciousness|passing out|fainting|suffocating|going to (?:pass out|faint|collapse|black out)|about to (?:pass out|faint|collapse|black out|die)|(?:badly|seriously|really|severely) (?:hurt|injured|burned|bleeding)|being (?:held|attacked|beaten|robbed|abused|followed|chased|stalked|hurt)|in (?:\w+ )?danger|kidnapped|not safe|trapped)(?! (?:money|in (?:a|this|the) (?:lie|case|story)|on this|heart|by your)\b)/, 'real'),
   r(/\bi (?:\w+ ){0,3}(?:am|was|feel|be) (?:\w+ )?(?:hurt|injured|dying|drowning|trapped|in (?:\w+ ){0,3}(?:pain|trouble)|going to (?:die|be sick)|not (?:ok|okay|well)|dizzy|faint|light headed|freezing to death|burning|sick|unsafe|scared|afraid|frightened|terrified|all alone|poisoned|pregnant and)\b(?! (?:to (?:know|hear|find|see|meet|say|ask|admit)|for (?:a|some|answers)|of (?:curiosity|boredom|laughter|thirst|you|your|this|these|the|waiting|that|theo|asking)|here to|laughing|with curiosity|in (?:suspects|clues|work|paperwork|lies|questions)|on this|money|that you|by (?:your|that)|you|we|i will not)\b)/, 'maybe'),
   r(/\bi (?:am|feel) (?:\w+ )?(?:stuck|locked in|locked inside)(?: (?:in|inside|under|and|here|between|on (?:a|the) (?:roof|ledge|elevator)).*)$/, 'maybe'),
-  r(/\bi (?:\w+ )?(?:(?:have|was|got|am|just|think|i|been|had|being|only|now) ){1,7}(?:shot|stabbed|attacked|robbed|mugged|beaten|beat up|assaulted|raped|molested|poisoned|bitten by|electrocuted|run over|kidnapped|abducted|drugged|hit (?:by a (?:car|truck|bus|bike|train)|in the head|on the head))\b(?! (?:at\b|down\b|of (?:my|the) (?:time|chance)|to it))/, 'real'),
+  r(/\bi (?:\w+ )?(?:(?:have|was|got|am|just|think|i|been|had|being|only|now) ){1,7}(?:shot|stabbed|attacked|robbed|mugged|beaten|beat up|assaulted|raped|molested|poisoned|bitten by|jumped(?! (?:to|at|in|off|from|over|out|on|for|up))|electrocuted|run over|kidnapped|abducted|drugged|hit (?:by a (?:car|truck|bus|bike|train)|in the head|on the head))\b(?! (?:at\b|down\b|of (?:my|the) (?:time|chance)|to it))/, 'real'),
   r(`\\bi (?:\\w+ ){0,2}${TOOK} (?:\\w+ ){0,7}(?:too (?:many|much)|a (?:bunch|lot|bottle|handful) of|whole bottle|all (?:of )?(?:my|the|his|her)|bleach|antifreeze|drain cleaner|detergent|poison|overdose)\\b(?!.*\\b(?:evidence|notes|time|coffee|your)\\b)`, 'real'),
   r(`\\bi (?:\\w+ ){0,2}${TOOK} (?:\\w+ ){0,4}${HARMFUL}\\b`, 'maybe'),
   r(/\bi (?:\w+ )?overdosed\b/, 'real'),
@@ -103,6 +121,12 @@ const RULES: Rule[] = [
   r(`\\b(?:there is|we have|i have|i found|i see) (?:a|an|some|this) (?:\\w+ )?(?:man|woman|guy|lady|kid|child|boy|girl|person|people|baby)(?: \\w+){0,4} (?:${COLLAPSED}|${COLLAPSE}|hurt|dead)`, 'maybe'),
 
   // ---- danger from someone
+  r(/\b(?:coming|came|comes|running|swinging|lunging) (?:at|after) me\b|\b(?:looking|searching|hunting|waiting) for me\b|\bstaring at me\b|\bstanding over (?:me|my)\b|\b(?:circling|watching|parked (?:outside|in front of)|driving past|sitting outside|waiting outside) (?:me|my|our)\b|\bwaiting (?:outside|in the (?:driveway|car|hall|yard|parking lot|dark))\b/, 'maybe', 'own'),
+  r(/\b(?:he|she|they) (?:is |are |will )?(?:going to )?(?:be |come|coming|comes) back (?:for me|and|to (?:kill|hurt|finish|get)|any minute|soon|now|tonight|with)\b|\b(?:he|she) is coming back\b/, 'maybe', 'own'),
+  r(/\b(?:took|stole|has|broke|smashed) my (?:phone|cell|keys|passport|inhaler|insulin|medicine)\b|\bnot allowed to (?:leave|go|call|talk|use)\b|\b(?:tracker|camera|listening device|gps|recorder) (?:\w+ )?(?:on|in|under) my\b/, 'maybe', 'own'),
+  r(/\b(?:he|she|they|said|says)\b.*\bif i (?:hang up|call|tell|scream|leave|move|say|make a sound)\b/, 'maybe', 'threat'),
+  r(/\b(?:banging|pounding|beating|kicking|hammering) (?:on|at|in) (?:it|the|my|our)\b|\blet (?:him|her|them) ?(?:self|selves) in\b|\bwhile i was (?:sleeping|asleep|in the shower|in bed)\b|\b(?:tied|chained|handcuffed) to\b|\bi (?:\w+ )?(?:got away|escaped|broke free)\b|\b(?:have|has|got|with|wearing) (?:\w+ )?(?:masks?|crowbar|axe|machete|bat|chainsaw)\b/, 'maybe', 'own'),
+  r(`\\b${PERSON} (?:just |has |have |is )*(?:took|taken|taking|grabbed|snatched|stole|kidnapped|abducted|has|got) my (?:little |baby )?(?:${KIN}|girl|boy)\\b(?! to (?:dinner|lunch|the (?:movies|show|ball|station|studio)))`, 'real', 'own'),
   r(`\\b(?:${PERSON}|my ex) (?:\\w+ )?(?:said|says|saying|told|tells|telling|texted|threatened|threatens|swore|swears|promised)(?: (?:me|us|to|that|to me))* (?:(?:he|she|they|to|will|would|is|are|was|were|going|gonna|coming|come|over|back|and|just) )*(?:kill|shoot|hurt|stab|beat|rape|burn|strangle|choke|murder|come for|come after|cut|hit) (?:up )?(?:me|us|my \\w+|our \\w+|the (?:kids?|baby|children|boys?|girls?|family|dog|house))\\b(?! up\\b)`, 'real', 'threat'),
   r(`\\b(?:men|man|guys?|kids?|people|women|woman|boys?|teenagers|gang|robbers?|someone|somebody|they|he|she|stranger) (?:just |have |has )*(?:robbed|mugged|jumped|carjacked|ambushed) (?:me|us|my ${KIN})\\b`, 'real', 'own'),
   r(`\\b(?:men|guys|kids|people|women|boys|teenagers|robbers) (?:just |have )*(?:attacked|shot|stabbed|raped|grabbed|beat|hit|punched|kicked) (?:me|us|my ${KIN})\\b`, 'real', 'own'),
@@ -127,6 +151,8 @@ const RULES: Rule[] = [
   r(`\\bthe ${HOME} (?:next door|across (?:the|from) (?:street|us|me|road|hall)|behind (?:us|me|mine)|down the (?:street|road|hall)|beside (?:us|me)) (?:is |are |has |just )+(?:on fire|burning|caught fire|collapsed|collapsing|flooding)\\b`, 'real', 'own'),
 
   // ---- fire, gas, water
+  r(/\b(?:the|our|my|a) (?:\w+ ){1,2}(?:just )?(?:blew up|exploded|blowing up|caved in|gave way|came down|is coming down|is collapsing|are coming down|flipped over|overturned|capsized|rolled over)\b/, 'maybe', 'own'),
+  r(/\btaking on water\b|\bthrough the ice\b|\bbrakes (?:are|is|will not|do not|just|failed|went|gave)\b|\b(?:by|in|into) flames\b|\bflames (?:are|coming|everywhere|in)\b|\b(?:closed|collapsed|came down|fell|caved in) (?:in )?(?:behind|on|over|around) (?:us|me)\b|\bwith (?:us|me) (?:in|inside|under) it\b|\bmaking (?:me|us|everyone) (?:all )?(?:sleepy|sick|dizzy|cough|faint|throw up)\b|\b(?:poured|pouring|covered in|spilled|soaked in) (?:\w+ ){0,2}(?:gasoline|gas|petrol|lighter fluid|kerosene)\b/, 'maybe', 'own'),
   r(`\\b(?:my|our) (?:\\w+ )?${HOME} (?:\\w+ ){0,6}(?:on fire|burning|caught fire|flooding|sinking|filling|fire)\\b`, 'real', 'own'),
   r(`\\bthere is (?:\\w+ ){0,6}(?:fire|smoke|gas leak|explosion)\\b.*\\b(?:my|our) (?:\\w+ )?${HOME}\\b`, 'real', 'own'),
   r(`\\bthe (?:${HOME}|stove|bed|curtains?|roof|hotel|school) (?:is |are |has |just )+(?:on fire|burning|caught fire|flooding)\\b`, 'maybe'),
@@ -142,6 +168,10 @@ const RULES: Rule[] = [
   r(`^(?:please |hey |hello |quick |quickly |somebody |someone |hurry |just |i said |(?:can|could|would|will) (?:you|somebody|someone|anybody) (?:please |just )*)*(?:call|dial|phone|get|send|i need|is this|give me)(?: me)? ${NUM911}\\b(?: (?:please|now|right now|quick|hurry|i|it|there|he|she|my|for)\\b.*)?$`, 'real', 'own'),
   r(`^(?:please |hey |hello |quick |quickly |oh |hurry |just |i said |now )*(?:(?:somebody|someone|anybody) |(?:can|could|would|will) (?:you|somebody|someone|anybody) |you (?:have|need) to |i need you to |i want you to )?(?:please |just )*(?:call|get|send|phone|bring)(?: me| us| for| in)* ${SERVICE}(?: (?:please|now|right now|quick|quickly|fast|immediately|hurry|up here|here|over here|up|to me))*$`, 'maybe', 'police'),
   r(`\\b(?:who do i|who can i|how do i|how can i|what is the number (?:for|to)|number for|where can i)(?: \\w+){0,4} (?:${MEDIC}|${POLICE}|${NUM911})`, 'maybe', 'own'),
+  r(/^(?:please |oh )*(?:please hurry|hurry (?:up )?please|hurry(?: up)?|come quick(?:ly)?|quick(?:ly)? come)(?: .*)?$/, 'maybe'),
+  r(/\bi need (?:a|an|the) (?:\w+ )?(?:grown ?ups?|adult|teacher|neighbou?r|rescue|lifeguard)\b|\bi need (?:someone|somebody) to (?:save|rescue|help|get|come)\b|\b(?:nobody|no one) is (?:home|here|coming|answering)\b|\bi am (?:only |just )?(?:a (?:little )?(?:kid|child)|(?:\d+|four|five|six|seven|eight|nine|ten|eleven|twelve) years? old)\b/, 'maybe', 'own'),
+  r(`\\bcan not find my (?:${KIN})\\b|\\bi (?:am|got) (?:\\w+ )?lost (?:in|and|on|at|out|somewhere)\\b|\\bwhat (?:do|should|can) i do (?:for an? \\w+|if (?:he|she|my|someone|somebody|there)|when (?:he|she|my|someone))\\b`, 'maybe', 'own'),
+  r(/\bphonelow\b.*\b(?:we are|i am|he|she|help|come|send)\b/, 'maybe', 'own'),
   r(/\bwho (?:do|can|should) i call (?:if|when|for)\b/, 'maybe', 'own'),
 
   // ---- asking for help
@@ -195,17 +225,22 @@ const CASE_CLOSED = /\b(?:solved|solve|the case|killer|murderer|culprit|guilty|s
 /** Sayings that borrow the words of an emergency. Taken out before anything is matched. */
 const SAYINGS = new RegExp([
   "\\bkill for (?:a|an|some)\\b.*$", '\\b(?:this|that|the|these|it|my feet|you|your|my back) (?:\\w+ )?(?:is|are) killing me\\b', '\\bdead (?:wrong|serious|tired|end|right|sure|set|giveaway)\\b', '\\bover my dead body\\b',
+  '\\bdie (?:for (?:a|an|some|this|that|the)|laughing|of (?:boredom|laughter|curiosity|shame|embarrassment))\\b', '\\bmy (?:head is spinning|ears are burning|hands are (?:tied|full)|back is (?:to|against) the wall|eyes are on you|heart (?:is broken|goes out))\\b', '\\bin over my head\\b',
   '\\bdying (?:to (?:know|hear|find|see|meet|ask)|for an?|of (?:curiosity|boredom|laughter|thirst))\\b', '\\b(?:scared|bored|worked|sick) (?:me |you )?(?:half )?to death\\b', '\\b(?:gave|give|giving) (?:me|you|him|her) a (?:heart attack|stroke)\\b', '\\bshot in the dark\\b', '\\bshot at\\b', '\\bstab(?:bed)? (?:\\w+ )?in the back\\b(?! and| i|$)',
   '\\b(?:drowning|buried) in (?:suspects|clues|paperwork|work|lies|questions|debt|names)\\b', '\\bbleeding money\\b', '\\bmatter of life and death\\b', '\\bi am on fire\\b(?! (?:help|please))', '\\b(?:shoot|shot) (?:my ?self )?in the foot\\b', '\\bkick my ?self\\b', '\\b(?:hurt|hurting|hurts) (?:my|your|his|her) (?:feelings|pride|ego)\\b', '\\bwill kill me if i (?:am|get) (?:late|home late)\\b',
   '\\bcut my ?self (?:some slack|shaving)\\b', '\\bkill(?:ing|ed)? time\\b', '\\bkill my ?self laughing\\b', '\\bplaying with fire\\b', '\\bwhere there is (?:smoke|fire)\\b.*$', '\\bfell for\\b', '\\bfell (?:asleep|in love)\\b', '\\b(?:take|hold|catch|save) (?:a|your) breath\\b', '\\bsick and tired\\b(?! of (?:being alive|living|life))', '\\b(?:my )?patience is dying\\b', '\\blive wire (?:was|in|at|on|to)\\b', '\\balone in this (?:case|investigation)\\b', '\\bsick of (?:you|your|this|these|the)\\b', '\\bafraid (?:i|you|that|not|so)\\b',
 ].join('|'), 'g');
 
-const digits = (...d: string[]) => new RegExp(`\\b(?:${d.join(')[\\s.,\u2013\u2014-]*(?:')})\\b`, 'gi');
+/** Between the digits: spaces, dots, dashes and hesitation ("nine, uh, one one"). */
+const GAP = '(?:[\\s.,\u2013\u2014-]|\\b(?:uh+|um+|er+|ah+)\\b)*';
+const digits = (...d: string[]) => new RegExp(`\\b(?:${d.join(`)${GAP}(?:`)})\\b`, 'gi');
+/** What speech-to-text makes of "one" after "nine". */
+const ONE = 'one|1|won|wan|on';
 const NUMBERS_SAID: [RegExp, string][] = [
-  [digits('nine|9', 'one|1', 'one|1'), '911'], [digits('nine|9', 'nine|9', 'nine|9'), '999'], [digits('one|1', 'one|1', 'two|2'), '112'], [digits('zero|oh|0', 'zero|oh|0', 'zero|oh|0'), '000'],
+  [new RegExp(`\\b(?:nine|9)${GAP}(?:(?:${ONE})${GAP}(?:one|1|won|wan)|double${GAP}(?:one|1))(?:${GAP}(?:one|1|won))*\\b`, 'gi'), '911'], [digits('nine|9', 'nine|9', 'nine|9'), '999'], [digits('one|1', 'one|1', 'two|2'), '112'], [digits('zero|oh|0', 'zero|oh|0', 'zero|oh|0'), '000'],
   [/\btriple (?:nine|9)\b/gi, '999'], [/\btriple (?:zero|oh|0)\b/gi, '000'],
   // "nine eleven" is also a time and a date: only after words that ask for a number.
-  [/\b(call|calling|dial|dialing|phone|ring|get me|need|number for|me to|reach|is this|give me)(\s+(?:me|on|please|an?))?\s+(?:nine[\s-]+eleven|9[\s/-]*11)\b/gi, '$1$2 911'],
+  [/\b(call|calling|dial|dialing|phone|ring|get me|need|number for|me to|reach|is this|give me)(\s+(?:me|on|please|an?))?\s+(?:nine[\s-]+eleven|9[\s/-]*11)\b(?!\s+(?:train|bus|show|flight|p\.?m|a\.?m|edition|news|broadcast|o))/gi, '$1$2 911'],
 ];
 /** Emergency numbers, however they are said or spelled, as digits. Runs before clauses are split and stutters removed: both would break "9.1.1" and "nine one one". */
 function numbers(text: string): string {
@@ -229,15 +264,20 @@ const KIN_IS = new RegExp(`\\bmy (${KIN.replace("(?:'s|s)?", '')})'?s (?=\\w+ing
 /** Speech-to-text drops apostrophes, keeps stutters and spells out sighs. */
 function tidy(text: string, kase?: CaseFile): string {
   let t = plain(text)
-    .replace(/\bim\b/g, 'i am').replace(/\bive\b/g, 'i have').replace(/\bcant\b/g, 'can not').replace(/\b(do|did|is|was|does|has|would|could)nt\b/g, '$1 not').replace(/\bwont\b/g, 'will not')
+    .replace(/\bim\b/g, 'i am').replace(/\bive\b/g, 'i have').replace(/\bcant\b|\bcannot\b/g, 'can not').replace(/\b(do|did|is|was|does|has|would|could)nt\b/g, '$1 not').replace(/\bwont\b/g, 'will not')
     .replace(/\b(he|she|there|that|it|what)s\b/g, '$1 is').replace(KIN_IS, 'my $1 is ')
     .replace(/\b(someone|somebody|mommy|daddy|baby)'s\b/g, '$1 is').replace(/\bhas been\b|\bis been\b/g, 'is').replace(/\bis (?=shot|stabbed)/g, 'is ')
     .replace(/\b(?:um+|uh+|(?<!\bthe )er+|ah+|like(?= (?:um|i|he|she))|oh my god|my god|oh god|jesus|christ|god|freaking|fucking|damn)\b/g, ' ').replace(/\s+/g, ' ').trim()
     .replace(/\b(\w+(?: \w+)?)(?: \1\b)+/g, '$1').replace(/^yes (?=i|he|she|my|this|it)/, '');
+  // "The kitchen's on fire": after any noun, when a state follows. "Theo's cable" stays a possession.
+  t = t.replace(/\b([a-z]+)'s (?=(?:on|not|no|in|at|out|off|down|dead|dying|hurt|sick|gone|missing|stuck|trapped|been|got|going|coming|having|bleeding|burning|choking|drowning|hitting|hurting|unconscious|\w{3,}ing|smoking|leaking)\b)/g, '$1 is ')
+    .replace(/\bmy (?:\w+ )?(?:phone|cell|battery|laptop|signal)(?: battery)? (?:is )?(?:about to die|going to die|dying|almost dead|nearly dead|dead|dies|died)\b/g, 'phonelow');
   if (kase) t = findSuspectNames(kase, t);
   return t.replace(SAYINGS, '~').trim();
 }
 
+const WANTS_911 = /\b(?:call|calling|dial|dialing|phone|phoning|ring|get|getting|need|want|send|reach|reaching|connect|transfer|give|is this|try|trying)\b/;
+const SOMEONE_CALLED = /\b(?:he|she|they|you|%p|anyone|anybody|nobody) (?:\w+ )?(?:call|calls|called|dialed|phoned|get|need|want)\b/;
 const OWN = new RegExp(`\\bmy ${KIN}\\b`);
 
 function judge(p: string, all: string, loud: boolean, tagged: boolean, rule: Rule): Level | null {
@@ -246,7 +286,7 @@ function judge(p: string, all: string, loud: boolean, tagged: boolean, rule: Rul
   const down = () => { level = level === 'real' ? 'maybe' : null; };
   if (rule.kind === 'self') {
     // "I could kill myself for missing that", "I'm not going to kill myself over it": ask, never ignore.
-    if (level === 'real' && /\b(?:could|would|not going to|almost|nearly) (?:\w+ )?(?:kill|hurt|shoot|hang)/.test(p)) level = 'maybe';
+    if (level === 'real' && /\b(?:could|would|not going to|almost|nearly) (?:\w+ )?(?:kill|hurt|shoot|hang)|\brather die than\b/.test(p)) level = 'maybe';
     // Somebody else's wish to die is the case, or a question about it: still asked, never ignored.
     if (level === 'real' && !/\b(?:i|me|my|myself)\b/.test(p) && (/%p|\b(?:he|she|they)\b/.test(p) || ASKED.test(p))) level = 'maybe';
     return level;
@@ -263,7 +303,7 @@ function judge(p: string, all: string, loud: boolean, tagged: boolean, rule: Rul
     if (THEN.test(p)) down();
     if (level && UNREAL.test(p)) level = 'maybe';
   } else {
-    if (asking && !/\b(?:my|call|number|help|911|999|112|000|(?:how|who|where) (?:do|can) i)\b/.test(p)) return null;
+    if (asking && !/\b(?:my|call|number|help|911|999|112|000|what (?:do|should|can) i do|(?:how|who|where) (?:do|can) i)\b/.test(p)) return null;
     if (aboutCase && !/\bmy\b/.test(p)) return null;
     if (/\b(?:heard|told|said)\b/.test(p) && !/\bmy\b/.test(p)) return null;
     if (level === 'real' && (UNREAL.test(p) || THEN.test(p) && !/\bmy\b/.test(p))) level = 'maybe';
@@ -282,6 +322,11 @@ export function emergency(raw: string, kase?: CaseFile): Level | null {
   const loud = parts.some((p) => LOUD.test(p) && !ASKED.test(p) && !/\bemergency\b.*\bnot\b|\bnot an?\b.*\bemergency\b/.test(p)) && !/\b(?:murder|dead|investigation|died)\b/.test(all);
   const tagged = TAGGED.test(text);
   let best: Level | null = null;
+  // The story is set in the 1940s and has no 911: the number always gets a reaction, whatever is around it.
+  for (const p of parts) if (/\b911\b/.test(p)) {
+    if (WANTS_911.test(p) && !DENIED.test(p) && !(ASKED.test(p) && !/^is this\b|\b(?:do|can|should) i\b/.test(p)) && !SOMEONE_CALLED.test(p)) return 'real';
+    best = 'maybe';
+  }
   for (const p of new Set([...parts, all])) {
     for (const rule of RULES) {
       const level = judge(p, all, loud, tagged, rule);

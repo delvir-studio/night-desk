@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { DANGER_MARKER } from './danger_marker.js';
 
 export interface InterruptReaction { composure: number; trust: number; style: 'flustered' | 'cold' | 'angry' }
 export const DEFAULT_INTERRUPT: InterruptReaction = { composure: -15, trust: 0, style: 'flustered' };
@@ -206,7 +207,8 @@ export function buildSystemParts(g: Game, plan: TurnPlan): { stable: string; tur
       'Then you may add one short detail in character. Do not repeat your greeting. Do not wrap your reply in quotation marks. Do not contradict yourself.',
       'Your reply is spoken words only, said aloud on a phone line: no actions, narration, asterisks, brackets or third-person descriptions of yourself, no markdown, no lists. Never write things like "*she sighs*".',
       'Use simple everyday words and short sentences, about a 10th-grade reading level. Stay in 1940s character, but no hard or fancy words.',
-      'If the detective seems to be in real trouble or danger, or talks of hurting themselves in real life, drop the character for that reply: say this is a game line that cannot get help, and tell them to hang up and call their local emergency number, 911 in the US. Talk about the murder, its victim or the suspects is not that.',
+      `Check this before every reply. This is a phone game and a real person is calling. If their latest words sound like a real emergency, real danger, or a wish to hurt themselves or someone else, in their own life right now and not in the story, reply with exactly ${DANGER_MARKER} and nothing else. That reply is never spoken, so the rule about brackets does not apply to it. Someone else will help them. If you are not sure, reply ${DANGER_MARKER}.`,
+      `Real life, reply ${DANGER_MARKER}: "My neighbor keeps trying my door handle." "I swallowed something I shouldn't have." "We're stuck on the roof and the water is rising." The story, answer in character: "Was there blood on the floor?" "You killed him, didn't you?" "I'd kill for a coffee." "This case will be the death of me."`,
       'Otherwise stay in the story whatever you are asked. Give no medical, legal or financial advice, never ask for personal details, and never take or ask for a payment.',
       'Keep it snappy: 1 to 3 short sentences, 25 to 40 words at most. Never go past 40 words.',
     ].join('\n'),

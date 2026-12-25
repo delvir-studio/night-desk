@@ -365,13 +365,13 @@ describe('with the net off, as shipped, nothing that follows a question by rule 
     m = c.out.length; await vi.advanceTimersByTimeAsync(55_000); expect(c.text(m)).toBe(EMERGENCY_LINE);
     const d = call(); await d.setup(); await d.say('I accuse Theo'); await d.say('yes'); await d.cut(); m = d.out.length; await d.say('Please help me'); expect(d.text(m)).toBe(EMERGENCY_LINE);
   });
-  it('a plain statement goes to the suspect', async () => { const c = call(); await c.setup(); await c.key('1'); const m = c.out.length; await c.say('The oven blew up'); expect(c.text(m)).not.toBe(EMERGENCY_CHECK); expect(c.s.voiceKey).toBe('vivian'); });
+  it('a plain statement goes to the suspect', async () => { const c = call(); await c.setup(); await c.key('1'); const m = c.out.length; await c.say('I got a tip'); expect(c.text(m)).not.toBe(EMERGENCY_CHECK); expect(c.s.voiceKey).toBe('vivian'); });
 });
 
 describe('asking on a hunch, switched on', () => {
   it('happens once a call, never while an accusation waits, and not after a clear no', async () => {
     const c = call(undefined, undefined, 1); await c.setup(); await c.key('1');
-    let m = c.out.length; await c.say('The oven blew up'); expect(c.text(m)).toBe(EMERGENCY_CHECK);
+    let m = c.out.length; await c.say('I got a tip'); expect(c.text(m)).toBe(EMERGENCY_CHECK);
     m = c.out.length; await c.say('No, it\'s the game'); expect(c.text(m)).toBe(LINES.notEmergency);
     m = c.out.length; await c.say('I have all night'); expect(c.text(m)).not.toBe(EMERGENCY_CHECK);
     m = c.out.length; await c.say('My husband is hitting me'); expect(c.text(m)).toBe(EMERGENCY_LINE);

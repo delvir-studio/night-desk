@@ -270,7 +270,7 @@ export function routeUtterance(g: Game, text: string): Route {
 }
 
 /** Longer wordings first: replies are read one unit at a time, left to right, and never re-read. */
-const YES = '(?:i am (?:sure|certain|positive)|it is (?:my (?:final )?answer|final)|that is (?:right|correct|it|my (?:final )?answer)|one hundred percent|100 percent|without a doubt|of course|you bet|i confirm|uh huh|mm hmm|(?:my )?final answer|lock it in|yes|yeah|yep|yup|yah|aye|affirmative|absolutely|definitely|certainly|sure|correct|right|exactly|indeed|positive|confirmed|confirm|mhm|it is|i am|i do|100)';
+const YES = '(?:i am (?:sure|certain|positive)|it is (?:my (?:final )?answer|final)|that is (?:right|correct|it|my (?:final )?answer)|one hundred percent|100 percent|without a doubt|of course|you bet|guilty(?: as (?:sin|charged|hell|can be))?|i confirm|uh huh|mm hmm|(?:my )?final answer|lock it in|yes|yeah|yep|yup|yah|aye|affirmative|absolutely|definitely|certainly|sure|correct|right|exactly|indeed|positive|confirmed|confirm|mhm|it is|i am|i do|100)';
 const YES_WORD = /\b(?:yes|yeah|yep|yup|yah|aye|affirmative|absolutely|definitely|certainly|of course|sure|correct|right|exactly|final answer|maybe|probably|perhaps|i guess(?: so)?|i think so|i suppose(?: so)?)\b/;
 
 /** Is the text one `first`, then only `more`? Takes each piece once, so a long rambling reply costs no more than a short one. */

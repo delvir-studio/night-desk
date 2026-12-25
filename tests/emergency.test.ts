@@ -65,9 +65,10 @@ describe('the answer to "Is this a real emergency?"', () => {
 });
 
 describe('the backstop in the suspects\' instructions', () => {
-  it('lets a suspect drop the character for real trouble, and only that', () => {
+  it('asks for the marker, and nothing else, for real trouble', () => {
     const g2 = game(); const p = buildSystemParts(g2, planTurn(g2, 'hello')).stable;
-    expect(p).toMatch(/real trouble or danger.*drop the character.*game line that cannot get help.*hang up and call their local emergency number, 911 in the US/);
+    expect(p).toMatch(/real emergency, real danger, or a wish to hurt themselves or someone else.*reply with exactly \[\[DANGER\]\] and nothing else/);
+    expect(p).toMatch(/If you are not sure, reply \[\[DANGER\]\]/);
     expect(p).toMatch(/Otherwise stay in the story/);
   });
 });
@@ -109,7 +110,7 @@ describe('the switch for the net (HUNCH_QUESTIONS_PER_CALL)', () => {
   };
   it('ships off: nothing is asked on a hunch, and every rule still works', async () => {
     expect(HUNCH_QUESTIONS_PER_CALL).toBe(0); expect(configFromEnv({ NODE_ENV: 'development' }).hunchQuestions).toBeUndefined(); expect(configFromEnv({ NODE_ENV: 'development', HUNCH_QUESTIONS: '' }).hunchQuestions).toBeUndefined();
-    const [a, b, c, d] = await play(undefined, 'The oven blew up', 'I need help', 'No', 'I need an ambulance'); expect(a).not.toBe(EMERGENCY_CHECK); expect(b).toBe(EMERGENCY_CHECK); expect(c).not.toBe(EMERGENCY_LINE); expect(d).toBe(EMERGENCY_LINE);
+    const [a, b, c, d] = await play(undefined, 'I got a tip', 'I need help', 'No', 'I need an ambulance'); expect(a).not.toBe(EMERGENCY_CHECK); expect(b).toBe(EMERGENCY_CHECK); expect(c).not.toBe(EMERGENCY_LINE); expect(d).toBe(EMERGENCY_LINE);
     for (const t of LISTS.REAL_NEED) { const [r] = await play(undefined, t); expect([EMERGENCY_CHECK, EMERGENCY_LINE], t).toContain(r); }
   });
   it.each(['Hmm, let me think', 'Let me write that down', 'I\'m a judge for the hackathon', 'I have all night', 'This is my first call', 'Okay, interesting', 'I like the voice', 'Hold on a second', 'I am testing this', 'My coffee is getting cold', 'We are recording this', 'That was fast', 'I got a tip', 'I missed that part'])('small talk is left alone: %s', async (t) => {
@@ -117,8 +118,8 @@ describe('the switch for the net (HUNCH_QUESTIONS_PER_CALL)', () => {
   });
   it('set to 1 it asks once a call', async () => {
     expect(configFromEnv({ NODE_ENV: 'development', HUNCH_QUESTIONS: '1' }).hunchQuestions).toBe(1);
-    const [a, , b] = await play(1, 'The oven blew up', 'Did Theo have the cable?', 'The bus tipped over'); expect(a).toBe(EMERGENCY_CHECK); expect(b).not.toBe(EMERGENCY_CHECK);
+    const [a, , b] = await play(1, 'I got a tip', 'Did Theo have the cable?', 'The bus tipped over'); expect(a).toBe(EMERGENCY_CHECK); expect(b).not.toBe(EMERGENCY_CHECK);
   });
-  it('set to 2 it may ask twice', async () => { const [a, , b] = await play(2, 'The oven blew up', 'Did Theo have the cable?', 'My lungs feel heavy'); expect(a).toBe(EMERGENCY_CHECK); expect(b).not.toBe(''); });
+  it('set to 2 it may ask twice', async () => { const [a, , b] = await play(2, 'I got a tip', 'Did Theo have the cable?', 'My lungs feel heavy'); expect(a).toBe(EMERGENCY_CHECK); expect(b).not.toBe(''); });
   it('questions by rule have no such limit', async () => { const [a, , b, , c] = await play(undefined, 'I need help', 'No', 'I need help', 'No', 'I need help'); for (const x of [a, b, c]) expect(x).toBe(EMERGENCY_CHECK); });
 });

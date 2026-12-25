@@ -12,7 +12,7 @@ You call +1 848-217-4529. A narrator gives you tonight's case. Three suspects ar
 
 Each suspect tracks two numbers: composure and trust. Being polite helps. Being hostile hurts. Cutting them off mid-sentence hurts too, and each suspect reacts in character: one gets flustered, one goes cold, one gets angry. A rattled suspect lets details slip. A suspect who has lost enough composure cracks and gives up their secret when you press the right topic. Say "I accuse" and a name, confirm it, and hear the verdict.
 
-There are three cases in the repo, one per day, chosen by the Los Angeles date. A global daily minute cap keeps the free line safe. If a caller seems to need real help, the desk steps out of the story with a fixed line: this is a game, hang up and dial your local emergency number. When a phrase could be either, it asks first.
+There are three cases in the repo, one per day, chosen by the Los Angeles date. A global daily minute cap keeps the free line safe. If a caller seems to need real help, the desk steps out of the story with a fixed line: this is a game, hang up and dial your local emergency number. When a phrase could be either, it asks first. Rules listen for it first; if they miss it, the model that voices the suspect can raise a silent flag, and the desk, not the model, speaks the line.
 
 ## How we built it
 - Twilio Conversation Relay handles speech to text, text to speech, keypad digits and barge-in detection. Our server answers `POST /voice` (checking the Twilio signature) with TwiML, then talks to Twilio over a WebSocket at `/relay`.
@@ -36,7 +36,7 @@ Numbers below come from this repo and our own test calls on 2026-12-15.
 
 | Claim | Number | Source |
 | --- | --- | --- |
-| Automated tests | 1151 passing, 14 test files | `npm test` (vitest) |
+| Automated tests | 1187 passing, 16 test files | `npm test` (vitest) |
 | Time from the caller's final transcript to the first streamed token | median 489 ms, mean 506 ms, range 377 to 750 ms (15 replies) | `reply_start` `latency_ms` log lines from the droplet journal, 2026-12-15. This is server side; it does not include speech recognition or voice synthesis. |
 | Voice check on the live line | 2 calls, all 6 suspects of the two newest cases switched and replied, 0 Twilio alerts | `suspect_switch` and `reply_done` events in the journal; Twilio Monitor Alerts API empty; the call notifications for both calls empty. Checked by events, not by listening. |
 | Cases | 3 | `cases/` |

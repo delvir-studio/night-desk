@@ -38,7 +38,7 @@ describe('AnthropicAdapter', () => {
     for (const k of ['temperature', 'top_p', 'top_k']) expect(p).not.toHaveProperty(k);
     const sys = p.system as Array<{ text: string; cache_control?: unknown }>;
     expect(sys.map((b) => b.text)).toEqual(['STABLE case file', 'Mood now: calm']);
-    // The case file is about as long as the shortest prompt that can be cached, so no caching is requested or claimed.
+    // No caching is requested, and none is claimed in the write-up.
     expect(JSON.stringify(sys)).not.toContain('cache_control');
     const m = p.messages as Array<{ role: string }>;
     expect(m[m.length - 1]!.role).toBe('user');

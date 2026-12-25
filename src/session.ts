@@ -5,6 +5,7 @@ import {
 } from './engine.js';
 import { EMERGENCY_CHECK, EMERGENCY_LINE, HUNCH_QUESTIONS_PER_CALL, emergency, emergencyReply, outOfStory } from './emergency.js';
 import { FALLBACK_LINE, type ChatMessage, type LlmAdapter } from './llm.js';
+import { DangerFlag, watchForDanger } from './danger_marker.js';
 import { filterSpeech } from './speech_filter.js';
 import { BUSY_LINE, CLOSED_LINE, HARD_STOP_MS, type Room } from './cap.js';
 import { parseInbound, type Outbound } from './protocol.js';
@@ -92,6 +93,8 @@ export class CallSession {
   private pendingAccusation: string | null = null;
   private askedTwice = false;
   private pendingEmergency = false;
+  /** The reply just read carried the danger marker instead of a line. */
+  private danger = false;
   private quiet = false;
   private ending: EndReason | null = null;
   private ended = false;
@@ -174,7 +177,7 @@ export class CallSession {
     if (m.type === 'prompt') {
       if (!this.emergencyInEnding && emergency(m.voicePrompt ?? '', this.d.kase)) {
         this.emergencyInEnding = true;
-        this.d.log?.('emergency_line', { call: this.callRef });
+        this.d.log?.('emergency_line', { call: this.callRef, by: 'words' });
         await this.speak('narrator', EMERGENCY_LINE);
         this.finish(EMERGENCY_LINE, reason);
         this.holdUntil = this.playingUntil + 2_000;
@@ -285,6 +288,13 @@ export class CallSession {
     await this.speak('narrator', this.d.kase.narratorIntro);
   }
 
+  /** Remember the suspect on the line and what has been revealed, so a turn can be taken back. */
+  private snapshot(): () => void {
+    const g = this.game; const id = g.active!; const st = g.state[id]!;
+    const was = { ...st, revealed: new Set(st.revealed) }; const revealed = new Set(g.revealed);
+    return () => { g.state[id] = was; g.revealed = revealed; };
+  }
+
   private async repeatLast(): Promise<void> {
     const l = this.last;
     if (!l) { await this.speak('narrator', this.game.kase.narratorHelp); return; }
@@ -342,8 +352,8 @@ export class CallSession {
     return true;
   }
 
-  private async emergencyLine(): Promise<true> {
-    this.d.log?.('emergency_line', { call: this.callRef });
+  private async emergencyLine(by: 'words' | 'reply' = 'words'): Promise<true> {
+    this.d.log?.('emergency_line', { call: this.callRef, by });
     this.pendingAccusation = null; this.quiet = true;
     await this.speak('narrator', EMERGENCY_LINE);
     // The closing timer must not cut it off if it starts seconds before the end.
@@ -398,13 +408,22 @@ export class CallSession {
       case 'say': break;
     }
     if (!g.active) { await this.speak('narrator', this.game.kase.narratorHelp); return; }
+    const undo = this.snapshot();
     const plan = planTurn(g, text);
     const suspect = g.kase.suspects.find((s) => s.id === plan.suspectId)!;
+    this.danger = false;
     if (plan.clueId) this.d.log?.('clue_slip', { call: this.callRef, suspect: suspect.id, clue: plan.clueId });
     const hist = (this.history[suspect.id] ??= []);
     hist.push({ role: 'user', content: text });
     const clue = slipClue(g, plan);
     const reply = await this.speak(suspect.voice, (sig) => this.reply(hist, plan, suspect, clue, sig));
+    if (this.danger) {
+      // Out of the story: the turn never happened for the suspect, who would otherwise answer it again and again.
+      this.danger = false;
+      hist.pop(); undo();
+      await this.emergencyLine('reply');
+      return;
+    }
     // The desk's own fallback is not something the suspect said.
     if (reply && reply !== FALLBACK_LINE) hist.push({ role: 'assistant', content: reply });
     if (hist.length > 12) hist.splice(0, hist.length - 12);
@@ -419,7 +438,7 @@ export class CallSession {
     const onAbort = () => stop.abort();
     if (signal.aborted) return;
     signal.addEventListener('abort', onAbort, { once: true });
-    const it = filterSpeech(this.stream(hist, plan, stop.signal), [suspect.name])[Symbol.asyncIterator]();
+    const it = filterSpeech(watchForDanger(this.stream(hist, plan, stop.signal)), [suspect.name])[Symbol.asyncIterator]();
     const cut = new Promise<typeof TIMED_OUT>((res) => signal.addEventListener('abort', () => res(TIMED_OUT), { once: true }));
     const start = this.promptAt || Date.now();
     let out = '';
@@ -452,6 +471,8 @@ export class CallSession {
       }
     } catch (e) {
       if (signal.aborted) return;
+      // The desk takes over: nothing more of this reply, no recovery line and no clue.
+      if (e instanceof DangerFlag) { this.danger = true; return; }
       broke = e instanceof Error ? e.name : 'unknown';
     } finally {
       signal.removeEventListener('abort', onAbort);
@@ -537,7 +558,7 @@ export class CallSession {
       this.d.log?.('reply_error', { call: this.callRef, err: e instanceof Error ? e.name : 'unknown' });
       if (!out) { out = FALLBACK_LINE; this.d.send({ type: 'text', token: out, last: false }); }
     }
-    if (!ac.signal.aborted) { this.d.send({ type: 'text', token: '', last: true }); this.played(out); }
+    if (!ac.signal.aborted && !(this.danger && !out)) { this.d.send({ type: 'text', token: '', last: true }); this.played(out); }
     this.d.log?.('reply_done', { call: this.callRef, voice: voiceKey, tokens: n, aborted: ac.signal.aborted, ...(this.d.logReplies ? { text: out } : {}) });
     return out;
   }
