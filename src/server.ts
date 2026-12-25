@@ -1,11 +1,12 @@
 import { createHash } from 'node:crypto';
-import Fastify, { type FastifyInstance } from 'fastify';
-import { WebSocketServer } from 'ws';
+import type { IncomingMessage } from 'node:http';
+import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
+import { WebSocketServer, type WebSocket } from 'ws';
 import { loadTodaysCase } from './cases.js';
 import type { CaseFile } from './engine.js';
 import { MockAdapter, type LlmAdapter } from './llm.js';
 import { AnthropicAdapter, selectProvider } from './anthropic.js';
-import { CLOSED_TWIML, MinuteCap } from './cap.js';
+import { BUSY_TWIML, CLOSED_TWIML, HANGUP_TWIML, MinuteCap } from './cap.js';
 import { join } from 'node:path';
 import { MAX_MESSAGE_BYTES } from './protocol.js';
 import { CallSession } from './session.js';
@@ -15,10 +16,13 @@ import { loadVoices, type VoiceMap } from './voices.js';
 export interface ServerConfig {
   publicUrl: string; authToken?: string; dev: boolean; llm?: LlmAdapter; cap?: MinuteCap; kase?: CaseFile; voices?: VoiceMap; record?: boolean; secPerWord?: number;
   maxCallsPerMinute?: number; salt?: string;
-  /** Close a socket that has not completed setup within this time (default 10 s). */
+  /** Close a socket that has not completed setup within this time (default 5 s). */
   setupTimeoutMs?: number;
-  /** Refuse new WebSocket upgrades beyond this many live sockets (default 20). */
+  /** Verified calls at once (default 20). Sockets that have not proved they are a call never count here. */
   maxConnections?: number;
+  /** Sockets waiting for setup, in total (default 64) and per source address (default 8). A newcomer pushes out the oldest. */
+  maxPending?: number;
+  maxPendingPerAddress?: number;
 }
 
 export function configFromEnv(env = process.env): ServerConfig {
@@ -31,13 +35,32 @@ export function configFromEnv(env = process.env): ServerConfig {
   return cfg;
 }
 
+/** The proxy on this machine appends the real client to X-Forwarded-For; from anywhere else that header is not trusted. */
+export function sourceAddress(req: IncomingMessage): string {
+  const peer = req.socket.remoteAddress ?? 'unknown';
+  if (!/^(?:127\.|::1$|::ffff:127\.)/.test(peer)) return peer;
+  return String(req.headers['x-forwarded-for'] ?? '').split(',').at(-1)!.trim() || peer;
+}
+
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-export function buildTwiml(wsUrl: string, token: string, v: { ttsProvider: string; voice: string; ttsLanguage: string }, record = false): string {
-  const rec = record ? '<Start><Recording track="both" channels="dual"/></Start>' : '';
-  return `<?xml version="1.0" encoding="UTF-8"?><Response>${rec}<Connect>` +
+/** Words the speech recognizer should expect: the suspects, the ways to refer to them and the game commands. */
+export function speechHints(kase: CaseFile): string {
+  const cap = (w: string) => w.replace(/\b[a-z]/g, (c) => c.toUpperCase());
+  const names = kase.suspects.flatMap((s) => [s.name, ...s.name.split(' '), ...s.aliases.filter((a) => /^(?:miss|mister) /.test(a)).map(cap)]);
+  const roles = kase.suspects.flatMap((s) => s.aliases.filter((a) => !/^(?:miss|mister) /.test(a) && !s.name.toLowerCase().includes(a)));
+  const victim = kase.victim.split(',')[0]!;
+  const words = [...names, victim, ...roles, 'I accuse', 'let me talk to', 'next suspect', 'number one', 'number two', 'number three', 'recap', 'what happened'];
+  return [...new Set(words.map((w) => w.replace(/,/g, ' ').trim()))].join(',');
+}
+
+export interface TwimlOptions { record?: boolean; hints?: string; action?: string }
+
+export function buildTwiml(wsUrl: string, token: string, v: { ttsProvider: string; voice: string; ttsLanguage: string }, opts: TwimlOptions = {}): string {
+  const rec = opts.record ? '<Start><Recording track="both" channels="dual"/></Start>' : '';
+  return `<?xml version="1.0" encoding="UTF-8"?><Response>${rec}<Connect${opts.action ? ` action="${esc(opts.action)}" method="POST"` : ''}>` +
     `<ConversationRelay url="${esc(wsUrl)}" language="${esc(v.ttsLanguage)}" ttsProvider="${esc(v.ttsProvider)}" voice="${esc(v.voice)}" ` +
-    `transcriptionProvider="Deepgram" dtmfDetection="true" interruptible="any">` +
+    `transcriptionProvider="Deepgram" dtmfDetection="true" interruptible="any"${opts.hints ? ` hints="${esc(opts.hints)}"` : ''}>` +
     `<Parameter name="token" value="${esc(token)}"/></ConversationRelay></Connect></Response>`;
 }
 
@@ -50,6 +73,10 @@ export function buildServer(cfg: ServerConfig): FastifyInstance {
   const log = (msg: string, ctx: Record<string, unknown> = {}) => console.log(JSON.stringify({ msg, ...ctx }));
   const hits = new Map<string, number[]>();
   const limit = cfg.maxCallsPerMinute ?? 6;
+  const maxCalls = cfg.maxConnections ?? 20;
+  let liveCalls = 0;
+  /** Sockets that have not proved they are a call, oldest first, with their source address. */
+  const pending = new Map<WebSocket, string>();
 
   app.addContentTypeParser('application/x-www-form-urlencoded', { parseAs: 'string' }, (_req, body, done) => {
     done(null, Object.fromEntries(new URLSearchParams(body as string)));
@@ -57,17 +84,31 @@ export function buildServer(cfg: ServerConfig): FastifyInstance {
 
   app.get('/healthz', async () => ({ ok: true }));
 
-  app.post('/voice', async (req, reply) => {
+  /** Twilio webhooks only: answers and returns false when the request is not a signed one. */
+  const signed = (req: FastifyRequest, reply: FastifyReply): boolean => {
+    if (cfg.dev) return true;
+    if (!cfg.authToken) { log('voice_unconfigured'); void reply.code(503).send('service unavailable'); return false; }
     const params = (req.body ?? {}) as Record<string, string>;
-    if (!cfg.dev && !cfg.authToken) { log('voice_unconfigured'); return reply.code(503).send('service unavailable'); }
-    if (!cfg.dev) {
-      const url = cfg.publicUrl + req.url;
-      if (!cfg.authToken || !validateTwilioSignature(cfg.authToken, url, params, req.headers['x-twilio-signature'] as string | undefined)) {
-        log('signature_rejected');
-        return reply.code(403).send('forbidden');
-      }
-    }
+    if (validateTwilioSignature(cfg.authToken, cfg.publicUrl + req.url, params, req.headers['x-twilio-signature'] as string | undefined)) return true;
+    log('signature_rejected');
+    void reply.code(403).send('forbidden');
+    return false;
+  };
+
+  /** Twilio asks here when the relay is over. If it failed to connect or dropped, the caller hears why instead of dead air. */
+  app.post('/relay-ended', async (req, reply) => {
+    if (!signed(req, reply)) return reply;
+    const p = (req.body ?? {}) as Record<string, string>;
+    const failed = p.SessionStatus === 'failed' || Boolean(p.ErrorCode);
+    if (failed) log('relay_failed', { code: String(p.ErrorCode ?? '').replace(/\D/g, '').slice(0, 8) });
+    return reply.type('text/xml').send(!failed ? HANGUP_TWIML : cap.exceeded() ? CLOSED_TWIML : BUSY_TWIML);
+  });
+
+  app.post('/voice', async (req, reply) => {
+    if (!signed(req, reply)) return reply;
+    const params = (req.body ?? {}) as Record<string, string>;
     if (cap.exceeded()) { log('daily_cap_reached'); return reply.type('text/xml').send(CLOSED_TWIML); }
+    if (liveCalls >= maxCalls) { log('all_lines_busy'); return reply.type('text/xml').send(BUSY_TWIML); }
     const callSid = String(params.CallSid ?? '').slice(0, 64);
     if (!/^CA[0-9a-f]{32}$/i.test(callSid) && !cfg.dev) return reply.code(400).send('bad request');
     const who = createHash('sha256').update((cfg.salt ?? '') + String(params.From ?? '')).digest('hex').slice(0, 16);
@@ -78,28 +119,47 @@ export function buildServer(cfg: ServerConfig): FastifyInstance {
       return reply.type('text/xml').send('<?xml version="1.0" encoding="UTF-8"?><Response><Say>The line is busy. Try again in a minute.</Say><Hangup/></Response>');
     }
     recent.push(now); hits.set(who, recent);
-    const base = (cfg.publicUrl || `http://${req.headers.host}`).replace(/^http/, 'ws');
+    const web = cfg.publicUrl || `http://${req.headers.host}`;
+    const base = web.replace(/^http/, 'ws');
     const token = makeSessionToken(secret, callSid);
-    return reply.type('text/xml').send(buildTwiml(`${base}/relay`, token, voices.narrator ?? { ttsProvider: 'Google', voice: 'en-US-Chirp3-HD-Orus', ttsLanguage: 'en-US' }, cfg.record === true));
+    return reply.type('text/xml').send(buildTwiml(`${base}/relay`, token, voices.narrator ?? { ttsProvider: 'Google', voice: 'en-US-Chirp3-HD-Orus', ttsLanguage: 'en-US' }, { record: cfg.record === true, hints: speechHints(cfg.kase ?? loadTodaysCase()), action: `${web}/relay-ended` }));
   });
 
   const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_MESSAGE_BYTES });
   app.server.on('upgrade', (req, socket, head) => {
     if (!req.url?.startsWith('/relay') || (!cfg.dev && !cfg.authToken)) { log('ws_upgrade_rejected', { reason: !req.url?.startsWith('/relay') ? 'bad_path' : 'unconfigured' }); socket.destroy(); return; }
-    if (wss.clients.size >= (cfg.maxConnections ?? 20)) { log('ws_upgrade_rejected', { reason: 'too_many' }); socket.destroy(); return; }
     wss.handleUpgrade(req, socket, head, (ws) => {
-      const startedAt = Date.now();
+      const from = sourceAddress(req);
+      // Refusing newcomers would let idle sockets lock real calls out, so the oldest idle one makes room instead.
+      // A real call sends its setup at once and leaves this list within a moment.
+      const mine = [...pending].filter(([, a]) => a === from).map(([w]) => w);
+      const drop = mine.length >= (cfg.maxPendingPerAddress ?? 8) ? mine[0] : pending.size >= (cfg.maxPending ?? 64) ? pending.keys().next().value : undefined;
+      if (drop) { pending.delete(drop); drop.terminate(); }
+      pending.set(ws, from);
+
+      let startedAt = 0;
+      let stopCounting: (() => void) | null = null;
       const kase = cfg.kase ?? loadTodaysCase();
-      log('ws_open', { case: kase.id });
-      ws.on('close', (code) => { const sec = (Date.now() - startedAt) / 1000; cap.addSeconds(sec); log('ws_close', { call: session.callRef, code, duration_s: Math.round(sec * 10) / 10 }); });
       const session = new CallSession({
         send: (m) => { if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(m)); },
-        close: () => ws.close(),
+        close: () => { ws.close(); setTimeout(() => ws.terminate(), 1000).unref(); },
+        // The call was verified: only now does it take a line and start using the day's minutes.
+        onAccepted: () => {
+          if (!pending.has(ws) || liveCalls >= maxCalls || cap.exceeded()) return false;
+          pending.delete(ws); clearTimeout(setupTimer);
+          liveCalls++; startedAt = Date.now(); stopCounting = cap.start();
+          return true;
+        },
         llm, kase, voices, secret: cfg.authToken, dev: cfg.dev, log, logReplies: process.env.LOG_REPLIES === '1', secPerWord: cfg.secPerWord ?? 0,
       });
-      const setupTimer = setTimeout(() => { if (!session.ready) { log('ws_setup_timeout'); ws.terminate(); } }, cfg.setupTimeoutMs ?? 10_000);
+      const setupTimer = setTimeout(() => { if (!session.ready) { log('ws_setup_timeout'); ws.terminate(); } }, cfg.setupTimeoutMs ?? 5_000);
       setupTimer.unref();
-      ws.on('close', () => clearTimeout(setupTimer));
+      ws.on('close', (code) => {
+        pending.delete(ws); clearTimeout(setupTimer); session.dispose();
+        if (!stopCounting) return;
+        stopCounting(); stopCounting = null; liveCalls--;
+        log('ws_close', { call: session.callRef, code, duration_s: Math.round((Date.now() - startedAt) / 100) / 10 });
+      });
       ws.on('message', (data) => { void session.onMessage(data.toString()); });
       ws.on('error', () => ws.close());
     });
@@ -110,6 +170,9 @@ export function buildServer(cfg: ServerConfig): FastifyInstance {
     for (let i = 0; i < 50 && wss.clients.size > 0; i++) await new Promise((r) => setTimeout(r, 20));
     await new Promise((r) => setTimeout(r, 20));
   });
-  app.addHook('onClose', async () => { wss.close(); });
+  // Keeps the saved counter close to the truth during long calls, so even a crash loses seconds, not the whole call.
+  const saver = setInterval(() => { if (liveCalls) cap.sync(); }, 15_000);
+  saver.unref();
+  app.addHook('onClose', async () => { clearInterval(saver); wss.close(); });
   return app;
 }

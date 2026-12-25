@@ -62,13 +62,17 @@ describe.each(files)('behaviour walk: %s', (file) => {
     expect(c.s.game.state[id]!.interrupts).toBe(1);
     expect(c.s.game.state[id]!.pendingInterrupt).toBeTruthy();
     const wrong = c.kase.suspects.find((x) => x.id !== c.kase.culprit)!;
-    const m = c.mark(); await c.say(`I accuse ${wrong.name}`);
+    let m = c.mark(); await c.say(`I accuse ${wrong.name}`);
+    expect(c.since(m)).toBe(`You are accusing ${wrong.name.split(' ')[0]}. Is that your final answer?`);
+    expect(c.s.game.over).toBe(false);
+    m = c.mark(); await c.say('Yes.');
     expect(c.since(m)).not.toBe('');
     expect(c.s.game.verdict?.correct).toBe(false);
     expect(c.out.some((x) => x.type === 'end')).toBe(true);
     const c2 = call(file); await c2.setup();
     const culprit = c2.kase.suspects.find((x) => x.id === c2.kase.culprit)!;
     await c2.say(`I accuse ${culprit.name}`);
+    await c2.say('yes');
     expect(c2.s.game.verdict?.correct).toBe(true);
   });
   it('accusing an unknown name asks who, game continues', async () => {
@@ -133,16 +137,17 @@ describe('failure and edge behaviour', () => {
     expect(r.body).toContain('<Hangup/>');
     await app.close();
   });
-  it('connections that never send setup are dropped; extra connections beyond the limit are refused', async () => {
-    const app = buildServer({ publicUrl: '', authToken: 'tok', dev: false, setupTimeoutMs: 150, maxConnections: 2 });
+  it('connections that never send setup are dropped; a newcomer pushes out the oldest idle one', async () => {
+    const app = buildServer({ publicUrl: '', authToken: 'tok', dev: false, setupTimeoutMs: 150, maxPending: 2 });
     await app.listen({ port: 0, host: '127.0.0.1' });
     const port = (app.server.address() as { port: number }).port;
     const open = (): Promise<WebSocket> => new Promise((res, rej) => { const w = new WebSocket(`ws://127.0.0.1:${port}/relay`); w.on('open', () => res(w)); w.on('error', rej); });
     const a = await open(); const b = await open();
-    await expect(open()).rejects.toThrow();
-    const gone = new Promise<number>((r) => a.on('close', r));
-    expect(await gone).toBeGreaterThan(0);
-    b.close();
+    const gone = (w: WebSocket) => new Promise<number>((r) => { if (w.readyState === w.CLOSED) r(1); else w.on('close', () => r(1)); });
+    const c = await open();
+    await gone(a);
+    expect(c.readyState).toBe(c.OPEN);
+    await Promise.all([gone(b), gone(c)]);
     await app.close();
   });
   it('shutdown closes live calls so their minutes are counted', async () => {
@@ -150,7 +155,7 @@ describe('failure and edge behaviour', () => {
     const app = buildServer({ publicUrl: '', dev: true, cap });
     await app.listen({ port: 0, host: '127.0.0.1' });
     const port = (app.server.address() as { port: number }).port;
-    const w = await new Promise<WebSocket>((res) => { const x = new WebSocket(`ws://127.0.0.1:${port}/relay`); x.on('open', () => res(x)); });
+    const w = await new Promise<WebSocket>((res) => { const x = new WebSocket(`ws://127.0.0.1:${port}/relay`); x.on('open', () => { x.send(JSON.stringify({ type: 'setup', callSid: SID, customParameters: {} })); res(x); }); });
     await new Promise((r) => setTimeout(r, 1100));
     await app.close();
     expect(cap.usedMinutes()).toBeGreaterThan(0);

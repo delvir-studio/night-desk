@@ -48,7 +48,7 @@ describe('POST /voice', () => {
     await app.close();
     app = buildServer({ publicUrl: PUB, authToken: TOKEN, dev: false, record: true });
     const b = (await post(app, sig)).body;
-    expect(b).toContain('<Start><Recording track="both" channels="dual"/></Start><Connect>');
+    expect(b).toContain('<Start><Recording track="both" channels="dual"/></Start><Connect ');
     expect(configFromEnv({ NODE_ENV: 'development', RECORD_CALLS: '1' }).record).toBe(true);
     expect(configFromEnv({ NODE_ENV: 'development' }).record).toBe(false);
   });
@@ -82,6 +82,9 @@ describe('websocket call', () => {
     await waitLast(3);
     ws.send(JSON.stringify({ type: 'prompt', voicePrompt: 'I accuse Odette Marsh', last: true }));
     await waitLast(4);
+    expect(msgs.some((m) => m.type === 'end')).toBe(false);
+    ws.send(JSON.stringify({ type: 'prompt', voicePrompt: 'Yes.', last: true }));
+    await waitLast(5);
     const voices = msgs.filter((m) => m.type === 'language').map((m) => m.voice);
     expect(voices).toEqual(['en-US-Chirp3-HD-Orus', 'en-US-Journey-F', 'en-US-Chirp3-HD-Orus']);
     const text = msgs.filter((m) => m.type === 'text').map((m) => m.token).join('');

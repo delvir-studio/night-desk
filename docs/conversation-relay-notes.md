@@ -7,7 +7,11 @@ Sources:
 
 ## TwiML
 `<Response><Connect><ConversationRelay url="wss://..." ...>` with nested `<Language code ttsProvider voice transcriptionProvider speechModel/>` and `<Parameter name value/>`.
-The `url` must start with `wss://`. Parameters arrive in `setup.customParameters`. Used attributes: `language`, `ttsProvider`, `voice`, `transcriptionProvider`, `dtmfDetection`, `interruptible`.
+The `url` must start with `wss://`. Parameters arrive in `setup.customParameters`. Used attributes: `language`, `ttsProvider`, `voice`, `transcriptionProvider`, `dtmfDetection`, `interruptible`, `hints`.
+
+`hints` (read 2026-12-25): "A comma-separated list of words or phrases that may appear in the speech." The page gives no size limit; we send about 25 to 30.
+
+`<Connect action>` (read 2026-12-25): "The URL that Twilio will request when the `<Connect>` verb ends." A failed or dropped WebSocket arrives there with `SessionStatus=failed` and an `ErrorCode` (example 39001).
 
 ## Inbound (Twilio to server)
 - `setup`: sessionId, accountSid, callSid, from, to, direction, callStatus, customParameters.

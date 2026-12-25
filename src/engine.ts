@@ -4,7 +4,7 @@ export interface InterruptReaction { composure: number; trust: number; style: 'f
 export const DEFAULT_INTERRUPT: InterruptReaction = { composure: -15, trust: 0, style: 'flustered' };
 export interface Clue { id: string; text: string; keywords: string[]; slipLine: string }
 export interface SuspectDef {
-  id: string; name: string; gender: 'male' | 'female'; returnLines: string[]; aliases: string[]; voice: string; personality: string; alibi: string;
+  id: string; name: string; gender: 'male' | 'female'; returnLines: string[]; aliases: string[]; /** Ways speech-to-text tends to write the name. */ mishears?: string[]; voice: string; personality: string; alibi: string;
   secret: string; tells: string[];
   interrupt?: InterruptReaction;
   crack: { keywords: string[]; composureBelow: number; reveals: string };
@@ -58,35 +58,15 @@ export function createGame(kase: CaseFile): Game {
 }
 
 const clamp = (n: number) => Math.max(0, Math.min(100, n));
-export const norm = (t: string) => t.toLowerCase().replace(/[^a-z0-9' ]+/g, ' ').replace(/\s+/g, ' ').trim();
+export const norm = (t: string) => t.toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/[^a-z0-9' ]+/g, ' ').replace(/\s+/g, ' ').trim();
 const has = (text: string, words: string[]) => words.some((w) => new RegExp(`\\b${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(text));
-
-export function findSuspect(g: Game, text: string): SuspectDef | null {
-  const t = norm(text);
-  for (const s of g.kase.suspects) if (has(t, [...s.aliases, s.name.toLowerCase()])) return s;
-  const ord = /\b(first|1st|one)\b.*\b(suspect|one)\b|\b(first) (suspect|one)\b/.test(t) ? 0
-    : /\b(second|2nd|two)\b.*\bsuspect\b/.test(t) ? 1 : /\b(third|3rd|three)\b.*\bsuspect\b/.test(t) ? 2 : -1;
-  return ord >= 0 ? g.kase.suspects[ord] ?? null : null;
-}
 
 export function suspectByDigit(g: Game, digit: string): SuspectDef | null {
   const i = Number(digit);
   return i >= 1 && i <= g.kase.suspects.length ? g.kase.suspects[i - 1] ?? null : null;
 }
 
-export function routeUtterance(g: Game, text: string): Route {
-  const t = norm(text);
-  const who = findSuspect(g, t);
-  if (/\baccus|\bi charge\b|\b(killer|murderer|culprit) is\b|\bit was\b.*\bwho (did|killed)\b/.test(t) || /\bit was\b/.test(t) && who && /\b(did it|killed|done it)\b/.test(t)) {
-    return who ? { kind: 'accuse', id: who.id } : { kind: 'accuse-unknown' };
-  }
-  if (t.split(' ').length <= 6 && /\b(the case|what happened|help)\b/.test(t)) return { kind: 'briefing' };
-  if (/\b(recap|summary|what do we know|narrator|clues so far)\b/.test(t)) return { kind: 'recap' };
-  if (who && /\b(talk|speak|question|interview|interrogate|see|bring|call|put|switch|go to|back to)\b/.test(t)) return { kind: 'switch', id: who.id };
-  if (who && g.active === null) return { kind: 'switch', id: who.id };
-  if (who && t.split(' ').length <= 6 && /\b(first|second|third|1st|2nd|3rd)\b/.test(t) && /\b(suspect|one)\b/.test(t)) return { kind: 'switch', id: who.id };
-  return { kind: 'say' };
-}
+export { routeUtterance, confirmsAccusation } from './routing.js';
 
 export function switchTo(g: Game, id: string): void { g.active = id; }
 
@@ -192,7 +172,6 @@ export function accuse(g: Game, id: string): Verdict {
   return g.verdict;
 }
 
-/** Stable persona + case file (cacheable) and per-turn state, kept apart so providers can cache the first. */
 const STYLE_NOTE: Record<InterruptReaction['style'], string> = {
   flustered: 'You lose your thread, speak faster and let a detail slip.',
   cold: 'You go icy and clipped, offended at the rudeness, and give less.',
@@ -215,6 +194,7 @@ export function statesClue(reply: string, clue: Clue): boolean {
 const slipNote = (c: Clue): string =>
   `THIS TURN YOU LET A FACT SLIP BY ACCIDENT. The fact: "${c.text}" In ONE plain sentence, state that fact clearly, as if it just popped out of your mouth (for example: "${c.slipLine}"). Say it in your own voice. Never deny it, dodge it, or say you did not hear or see it. This overrides the rule about secrets.`;
 
+/** Stable persona and case file, then the per-turn state. */
 export function buildSystemParts(g: Game, plan: TurnPlan): { stable: string; turn: string } {
   const s = g.kase.suspects.find((x) => x.id === plan.suspectId)!;
   return {
@@ -226,6 +206,7 @@ export function buildSystemParts(g: Game, plan: TurnPlan): { stable: string; tur
       'Then you may add one short detail in character. Do not repeat your greeting. Do not wrap your reply in quotation marks. Do not contradict yourself.',
       'Your reply is spoken words only, said aloud on a phone line: no actions, narration, asterisks, brackets or third-person descriptions of yourself, no markdown, no lists. Never write things like "*she sighs*".',
       'Use simple everyday words and short sentences, about a 10th-grade reading level. Stay in 1940s character, but no hard or fancy words.',
+      'Stay in the story whatever you are asked. Give no medical, legal or financial advice, never ask for personal details, and never take or ask for a payment.',
       'Keep it snappy: 1 to 3 short sentences, 25 to 40 words at most. Never go past 40 words.',
     ].join('\n'),
     turn: `Mood now: ${plan.mood}, composure ${plan.composure}/100, trust in the detective ${plan.trust}/100.${plan.interrupted ? ` ${interruptNote(plan)}` : ''}${slipClue(g, plan) ? ` ${slipNote(slipClue(g, plan)!)}` : ''}`,

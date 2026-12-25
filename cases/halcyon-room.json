@@ -76,6 +76,14 @@
         "singer",
         "miss calloway"
       ],
+      "mishears": [
+        "inez",
+        "enes",
+        "innes",
+        "eness",
+        "miss callaway",
+        "callaway"
+      ],
       "voice": "ines",
       "personality": "Smoky-voiced torch singer. Proud, wounded, theatrical, deflects with charm.",
       "alibi": "On stage from 11:00 until midnight with a hundred witnesses.",
@@ -160,6 +168,14 @@
         "bandleader",
         "mister baptiste"
       ],
+      "mishears": [
+        "roofus",
+        "rufous",
+        "ruffus",
+        "rufas",
+        "batiste",
+        "baptist"
+      ],
       "voice": "rufus",
       "personality": "Gravel-voiced bandleader, blunt, gambles, hates being rushed, loyal to the band.",
       "alibi": "Conducting the orchestra from 11:00 to midnight.",
@@ -241,6 +257,14 @@
         "marsh",
         "bookkeeper",
         "miss marsh"
+      ],
+      "mishears": [
+        "odet",
+        "audette",
+        "o dette",
+        "odetta",
+        "odete",
+        "miss march"
       ],
       "voice": "odette",
       "personality": "Prim, precise bookkeeper. Cold, controlled, offended by sloppy questions. Polite is her armor.",

@@ -28,9 +28,19 @@ ws.on('open', () => {
   console.log('Commands: text = speak | /int = interrupt the last reply | /dtmf 1-3 | /quit');
 });
 
+/** Typed lines run at once. Piped lines wait their turn: one every SIM_PACE_MS (default 1500), after the call has started. */
+const pace = process.stdin.isTTY ? 0 : Number(process.env.SIM_PACE_MS ?? 1500);
+let due = 0;
 createInterface({ input: process.stdin }).on('line', (l) => {
+  if (!pace) { run(l); return; }
+  due = Math.max(Date.now(), due) + pace;
+  setTimeout(() => run(l), due - Date.now());
+});
+
+function run(l: string): void {
   const t = l.trim();
   if (!t || ws.readyState !== WebSocket.OPEN) return;
+  if (pace) console.log(t);
   if (t === '/quit') { ws.close(); return; }
   if (t.startsWith('/dtmf ')) { ws.send(JSON.stringify({ type: 'dtmf', digit: t.slice(6, 7) })); return; }
   if (t.startsWith('/int')) {
@@ -40,4 +50,4 @@ createInterface({ input: process.stdin }).on('line', (l) => {
     return;
   }
   ws.send(JSON.stringify({ type: 'prompt', voicePrompt: t, lang: 'en-US', last: true }));
-});
+}
