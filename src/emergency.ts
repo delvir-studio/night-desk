@@ -1,4 +1,4 @@
-import { findSuspectNames, plain, routeUtterance } from './routing.js';
+import { findSuspectNames, madeOf, plain, routeUtterance } from './routing.js';
 import type { CaseFile, Game } from './engine.js';
 
 /** Spoken by the desk, out of character. Decided here and never left to the reply generator. */
@@ -75,7 +75,7 @@ const RULES: Rule[] = [
   r(/\bi (?:\w+ ){0,3}(?:am|was|started|keep|be) (?:\w+ )?(?:bleeding|choking|overdosing|paralyzed|in labor|losing (?:a lot of |so much |too much )?blood|losing consciousness|passing out|fainting|suffocating|going to (?:pass out|faint|collapse|black out)|about to (?:pass out|faint|collapse|black out|die)|(?:badly|seriously|really|severely) (?:hurt|injured|burned|bleeding)|being (?:held|attacked|beaten|robbed|abused|followed|chased|stalked|hurt)|in (?:\w+ )?danger|kidnapped|not safe|trapped)(?! (?:money|in (?:a|this|the) (?:lie|case|story)|on this|heart|by your)\b)/, 'real'),
   r(/\bi (?:\w+ ){0,3}(?:am|was|feel|be) (?:\w+ )?(?:hurt|injured|dying|drowning|trapped|in (?:\w+ ){0,3}(?:pain|trouble)|going to (?:die|be sick)|not (?:ok|okay|well)|dizzy|faint|light headed|freezing to death|burning|sick|unsafe|scared|afraid|frightened|terrified|all alone|poisoned|pregnant and)\b(?! (?:to (?:know|hear|find|see|meet|say|ask|admit)|for (?:a|some|answers)|of (?:curiosity|boredom|laughter|thirst|you|your|this|these|the|waiting|that|theo|asking)|here to|laughing|with curiosity|in (?:suspects|clues|work|paperwork|lies|questions)|on this|money|that you|by (?:your|that)|you|we|i will not)\b)/, 'maybe'),
   r(/\bi (?:am|feel) (?:\w+ )?(?:stuck|locked in|locked inside)(?: (?:in|inside|under|and|here|between|on (?:a|the) (?:roof|ledge|elevator)).*)$/, 'maybe'),
-  r(/\bi (?:\w+ )?(?:have |was |got |am |just |have just |was just |just got |think i |think |have been |been |was been )+(?:been |was |got )?(?:shot|stabbed|attacked|robbed|mugged|beaten|beat up|assaulted|raped|molested|poisoned|bitten by|electrocuted|run over|kidnapped|abducted|drugged|hit (?:by a (?:car|truck|bus|bike|train)|in the head|on the head))\b(?! (?:at\b|down\b|of (?:my|the) (?:time|chance)|to it))/, 'real'),
+  r(/\bi (?:\w+ )?(?:(?:have|was|got|am|just|think|i|been|had|being|only|now) ){1,7}(?:shot|stabbed|attacked|robbed|mugged|beaten|beat up|assaulted|raped|molested|poisoned|bitten by|electrocuted|run over|kidnapped|abducted|drugged|hit (?:by a (?:car|truck|bus|bike|train)|in the head|on the head))\b(?! (?:at\b|down\b|of (?:my|the) (?:time|chance)|to it))/, 'real'),
   r(`\\bi (?:\\w+ ){0,2}${TOOK} (?:\\w+ ){0,7}(?:too (?:many|much)|a (?:bunch|lot|bottle|handful) of|whole bottle|all (?:of )?(?:my|the|his|her)|bleach|antifreeze|drain cleaner|detergent|poison|overdose)\\b(?!.*\\b(?:evidence|notes|time|coffee|your)\\b)`, 'real'),
   r(`\\bi (?:\\w+ ){0,2}${TOOK} (?:\\w+ ){0,4}${HARMFUL}\\b`, 'maybe'),
   r(/\bi (?:\w+ )?overdosed\b/, 'real'),
@@ -275,7 +275,8 @@ export function outOfStory(g: Game, text: string): boolean {
 const caseWords = (kase: CaseFile): string[] => [...kase.clues.flatMap((c) => c.keywords), ...kase.suspects.flatMap((s) => [...s.crack.keywords, ...s.freeClues.flatMap((f) => f.keywords)])]
   .filter((w) => !PLAIN_WORDS.has(w)).map((w) => w.replace(/[^a-z0-9 ]/g, '.'));
 
-const NO = /^(?:(?:no|nope|nah|not|sir|ma'am|really|at all|of course not|sorry|thanks|thank you|it is not|it is fine|i am (?:fine|ok|okay|good|all right)|never|(?:it is |an? |real )*(?:not )?(?:a |an )?(?:real )?emergency|i (?:was |am )?(?:just |only )*(?:playing|kidding|joking|pretending)(?: around)?|(?:it is |this is )?(?:just |only |part of )*(?:the|a) (?:game|story|joke|case)|(?:just |only )*(?:playing|kidding|joking|pretending)(?: around)?|just|i (?:just )?(?:meant|mean)(?: it)?|in|the|story|game|case|for|about|keep going|go on|continue|carry on|false alarm)(?: |$))+$/;
+/** One piece of a clear no; a reply made of nothing else is a no. */
+const NO = /^(?:no|nope|nah|not|sir|ma'am|really|at all|of course not|sorry|thanks|thank you|it is not|it is fine|i am (?:fine|ok|okay|good|all right)|never|(?:it is |an? |real )*(?:not )?(?:a |an )?(?:real )?emergency|i (?:was |am )?(?:just |only )*(?:playing|kidding|joking|pretending)(?: around)?|(?:it is |this is )?(?:just |only |part of )*(?:the|a) (?:game|story|joke|case)|(?:just |only )*(?:playing|kidding|joking|pretending)(?: around)?|just|i (?:just )?(?:meant|mean)(?: it)?|in|the|story|game|case|for|about|keep going|go on|continue|carry on|false alarm)(?: |$)/;
 const NO_WORD = /^(?:no|nope|nah|of course not)\b|\b(?:playing|kidding|joking|pretending|game|story|false alarm|not an? (?:\w+ )?emergency|it is not|not really)\b/;
 /** Case words that are also ordinary talk do not prove a caller is back in the game. */
 const PLAIN_WORDS = new Set(['hear', 'heard', 'saw', 'dead', 'fell', 'fall', 'air', 'eleven', 'fifteen', 'midnight', 'name', 'named', 'leaving', 'quit', 'carry', 'carried', 'lock', 'door', 'stand', 'short', 'fight', 'burn', 'burned', 'burns', 'finger', 'fingers', 'fingertip', 'fingertips', 'drink', 'glass', 'powder', 'scream', 'threat', 'threatened', 'shout', 'yell', 'yelling', 'argument', 'on purpose', 'smashed', 'smash', 'cards', 'stairs', 'press', 'blank', 'wire', 'office', 'ash', 'silence', 'on air', 'on the air', 'stock', 'owe', 'owed', 'lent', 'lend', 'debt', 'oil', 'key', 'keys', 'collar', 'rail', 'books', 'board']);
@@ -286,7 +287,7 @@ export function emergencyReply(g: Game, text: string): 'real' | 'no' | 'game' {
   const parts = text.split(/[.!?;,\u2014]+/).map((s) => tidy(s)).filter(Boolean);
   const all = tidy(text);
   if (/\b(?:help|please hurry|hurry|hurts?|bleeding|scared)\b/.test(all)) return 'real';
-  if (NO_WORD.test(all) && !/\bnot (?:a |the |part of the |playing|kidding|joking)/.test(all.replace(/\bnot an? (?:real )?emergency\b/g, '')) && parts.every((p) => NO.test(p))) return 'no';
+  if (NO_WORD.test(all) && !/\bnot (?:a |the |part of the |playing|kidding|joking)/.test(all.replace(/\bnot an? (?:real )?emergency\b/g, '')) && parts.every((p) => madeOf(p, NO, NO))) return 'no';
   const rest = /^(?:no|nope|nah)$/.test(parts[0] ?? '') ? text.replace(/^[^.!?;,\u2014]*[.!?;,\u2014]+/, '') : text;
   if (['switch', 'accuse', 'accuse-unknown', 'recap', 'suspects', 'howto'].includes(routeUtterance(g, rest).kind)) return 'game';
   const named = findSuspectNames(g.kase, tidy(rest));

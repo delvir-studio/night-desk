@@ -255,8 +255,18 @@ export function routeUtterance(g: Game, text: string): Route {
   return { kind: 'say' };
 }
 
-const YES = '(?:yes|yeah|yep|yup|yah|aye|affirmative|absolutely|definitely|certainly|of course|you bet|sure|correct|right|exactly|indeed|positive|confirmed|i confirm|confirm|uh huh|mm hmm|mhm|it is|i am|i do|i am (?:sure|certain|positive)|that is (?:right|correct|it|my (?:final )?answer)|(?:my )?final answer|it is my (?:final )?answer|it is final|lock it in|without a doubt|one hundred percent|100 percent|100)';
+/** Longer wordings first: replies are read one unit at a time, left to right, and never re-read. */
+const YES = '(?:i am (?:sure|certain|positive)|it is (?:my (?:final )?answer|final)|that is (?:right|correct|it|my (?:final )?answer)|one hundred percent|100 percent|without a doubt|of course|you bet|i confirm|uh huh|mm hmm|(?:my )?final answer|lock it in|yes|yeah|yep|yup|yah|aye|affirmative|absolutely|definitely|certainly|sure|correct|right|exactly|indeed|positive|confirmed|confirm|mhm|it is|i am|i do|100)';
 const YES_WORD = /\b(?:yes|yeah|yep|yup|yah|aye|affirmative|absolutely|definitely|certainly|of course|sure|correct|right|exactly|final answer|maybe|probably|perhaps|i guess(?: so)?|i think so|i suppose(?: so)?)\b/;
+
+/** Is the text one `first`, then only `more`? Takes each piece once, so a long rambling reply costs no more than a short one. */
+export function madeOf(text: string, first: RegExp, more: RegExp): boolean {
+  let m = first.exec(text);
+  if (!m) return false;
+  let rest = text.slice(m[0].length);
+  while (rest) { m = more.exec(rest); if (!m || !m[0]) return false; rest = rest.slice(m[0].length); }
+  return true;
+}
 
 /**
  * Reply to "Is that your final answer?" Only 'yes' ends the game. 'no' goes back to questioning, a suspect's id is the
@@ -271,11 +281,11 @@ export function confirmsAccusation(g: Game, id: string, text: string): 'yes' | '
   // Who the caller may mean: the accused by name, by "he" or "she", or by "you" when the accused is the one on the line.
   const subj = [`@${n}`, male ? 'he' : 'she', ...(g.active === id ? ['you'] : [])].join('|');
   const obj = [`@${n}`, male ? 'him' : 'her', ...(g.active === id ? ['you'] : [])].join('|');
-  const extra = `(?:sir|ma'am|maam|mam|madam|detective|operator|please|very sure|sure|go ahead|close the case|i (?:accuse|am accusing) (?:${obj})|(?:i (?:say|know) )?(?:${subj}) (?:did it|did this|done it|(?:killed|murdered) ${VICTIM}|(?:is|are) ${BE_KILLER})|(?:it|that) (?:was|is) (?:${obj})|@${n})`;
+  const extra = `(?:sir|ma'am|maam|mam|madam|detective|operator|please|very sure|go ahead|close the case|i (?:accuse|am accusing) (?:${obj})|(?:i (?:say|know) )?(?:${subj}) (?:did it|did this|done it|(?:killed|murdered) ${VICTIM}|(?:is|are) ${BE_KILLER})|(?:it|that) (?:was|is) (?:${obj})|@${n})`;
   if (new RegExp(`^(?:i accuse |it is |it was )?@${n}(?: did it)?$`).test(t)) return 'repeat';
   // "it is him" alone is not a yes: the first word has to be one.
   if (/^(?:yeah|yes|sure) (?:right|sure)$/.test(t)) return 'unclear'; // as often sarcastic as not
-  if (!/\?/.test(text) && !new RegExp(`^it is (?:${obj})\\b`).test(t) && new RegExp(`^${YES}(?: (?:and )?(?:${YES}|${extra}))*$`).test(t)) return 'yes';
+  if (!/\?/.test(text) && !new RegExp(`^it is (?:${obj})\\b`).test(t) && madeOf(t, new RegExp(`^${YES}(?: |$)`), new RegExp(`^(?:and )?(?:${extra}|${YES})(?: |$)`))) return 'yes';
   if (/^(?:(?:no|nope|nah|sir|ma'am|not yet|not really|wait|hold on|hang on|not sure|i am not sure|i do not know|i do not think so|never mind|nevermind|cancel|stop|let me think|one (?:moment|second|minute)|give me a (?:moment|second|minute)|it is not|actually|go back|i changed my mind|sorry)(?: |$))+$/.test(t)) return 'no';
   const named = /^(?:(?:yes|yeah|no|nope|wait|actually|i mean|i meant|sorry|it is|it was|not @\d) )*@(\d)(?: (?:please|did it))?$/.exec(t);
   if (named && Number(named[1]) !== n) return { other: ids[Number(named[1])]! };
