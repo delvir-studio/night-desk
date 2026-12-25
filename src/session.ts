@@ -3,10 +3,10 @@ import {
   accuse, applyInterrupt, interruptReaction, truncateAssistantTurn, buildSystemParts, confirmsAccusation, createGame, greeting, planTurn, recap,
   routeUtterance, slipClue, statesClue, suspectByDigit, switchTo, type CaseFile, type Game, type SuspectDef, type TurnPlan,
 } from './engine.js';
-import { EMERGENCY_CHECK, EMERGENCY_LINE, emergency, emergencyAnswer } from './emergency.js';
+import { EMERGENCY_CHECK, EMERGENCY_LINE, emergency, emergencyReply, outOfStory } from './emergency.js';
 import { FALLBACK_LINE, type ChatMessage, type LlmAdapter } from './llm.js';
 import { filterSpeech } from './speech_filter.js';
-import { BUSY_LINE, CLOSED_LINE, type Room } from './cap.js';
+import { BUSY_LINE, CLOSED_LINE, HARD_STOP_MS, type Room } from './cap.js';
 import { parseInbound, type Outbound } from './protocol.js';
 import { verifySessionToken } from './signature.js';
 import type { VoiceMap } from './voices.js';
@@ -41,6 +41,10 @@ export const SILENCE_END_MS = 75_000;
 export const MAX_CALL_MS = 20 * 60_000;
 export const WRAP_UP_MS = 19 * 60_000;
 export const CLOSING_MS = MAX_CALL_MS - 10_000;
+/** 'end' goes out this long before the absolute limit, which leaves time to close a socket that ignores it. */
+export const HARD_STOP_MARGIN_MS = 4_000;
+/** After the caller cuts into the last line, the line stays up this long for what they are saying. */
+export const LAST_WORDS_MS = 5_000;
 /** Slow reply: a filler line, then the fallback line. Counted from the caller's words arriving. */
 export const FILLER_MS = 3_000;
 export const REPLY_DEADLINE_MS = 9_500;
@@ -91,6 +95,12 @@ export class CallSession {
   private ending: EndReason | null = null;
   private ended = false;
   private closingSaid = false;
+  private cutTwice = false;
+  private emergencyInEnding = false;
+  /** A line that must be heard, or the caller's last words, are in progress until then. */
+  private holdUntil = 0;
+  /** The desk has already asked once on a mere hunch, or was told no. */
+  private hunchSpent = false;
   private endTimer: NodeJS.Timeout | undefined;
   private callTimers: NodeJS.Timeout[] = [];
   private silenceTimer: NodeJS.Timeout | undefined;
@@ -153,22 +163,35 @@ export class CallSession {
     }
   }
 
-  /** The last line is playing. Cutting it off gets one short closing line and a prompt hang-up, never silence. */
+  /**
+   * The last line is playing. Cutting it off gets one short closing line, then the caller's own words are waited for
+   * briefly: an emergency still gets the fixed line, once. Nothing here can keep the call open past the hard stop.
+   */
   private async whileEnding(m: { type: string; voicePrompt?: string }): Promise<void> {
     const reason = this.ending!;
-    if (m.type === 'prompt' && emergency(m.voicePrompt ?? '') === 'real') {
-      await this.speak('narrator', EMERGENCY_LINE);
-      this.finish(EMERGENCY_LINE, reason);
+    if (m.type === 'prompt') {
+      if (!this.emergencyInEnding && emergency(m.voicePrompt ?? '', this.d.kase)) {
+        this.emergencyInEnding = true;
+        this.d.log?.('emergency_line', { call: this.callRef });
+        await this.speak('narrator', EMERGENCY_LINE);
+        this.finish(EMERGENCY_LINE, reason);
+        this.holdUntil = this.playingUntil + 2_000;
+      } else if (this.cutTwice && !this.emergencyInEnding) this.hangUp();
       return;
     }
     if (m.type !== 'interrupt') return;
     this.playingUntil = Date.now();
     this.d.log?.('ending_interrupted', { call: this.callRef });
-    if (this.closingSaid) { this.hangUp(); return; }
-    this.closingSaid = true;
-    const line = reason === 'verdict' ? LINES.closing : LINES.goodNight;
-    await this.speak('narrator', line);
-    this.finish(line, reason);
+    if (this.cutTwice || this.emergencyInEnding) { this.hangUp(); return; }
+    if (this.closingSaid) this.cutTwice = true;
+    else {
+      this.closingSaid = true;
+      const line = reason === 'verdict' ? LINES.closing : LINES.goodNight;
+      await this.speak('narrator', line);
+    }
+    if (this.ended) return;
+    this.finish('', reason, LAST_WORDS_MS);
+    this.holdUntil = Date.now() + LAST_WORDS_MS;
   }
 
   private armSilence(): void {
@@ -184,7 +207,7 @@ export class CallSession {
     };
     const nudge = async (line: string) => {
       this.d.log?.('silence', { call: this.callRef });
-      if (this.pendingEmergency) { this.pendingEmergency = false; this.quiet = true; await this.speak('narrator', EMERGENCY_LINE); return; }
+      if (this.pendingEmergency) { this.pendingEmergency = false; await this.emergencyLine(); return; }
       if (this.quiet) return;
       if (this.pendingAccusation) await this.speak('narrator', this.confirmLine(this.pendingAccusation)); else await this.speak('narrator', line, false);
     };
@@ -215,8 +238,10 @@ export class CallSession {
         this.finish(LINES.timeUp, 'time');
       });
     });
-    // A verdict that is already playing may finish (its own hang-up is scheduled); anything else stops here.
-    at(MAX_CALL_MS, () => { if (this.ending !== 'verdict') this.hangUp(); });
+    // A verdict, the emergency line or the caller's last words may finish: their own hang-up is scheduled.
+    at(MAX_CALL_MS, () => { if (this.ending !== 'verdict' && !(this.ending && this.holdUntil > Date.now())) this.hangUp(); });
+    // Nothing at all outlasts this.
+    at(HARD_STOP_MS - HARD_STOP_MARGIN_MS, () => this.hangUp());
   }
 
   private onInterrupt(spoken: string, ms: number): void {
@@ -291,19 +316,36 @@ export class CallSession {
 
   /** Real-world trouble comes before the game, the rate limit and anything pending. True when it was handled here. */
   private async handleEmergency(text: string): Promise<boolean> {
+    const g = this.game;
     const asked = this.pendingEmergency;
     this.pendingEmergency = false; this.quiet = false;
-    const e = emergency(text);
-    const answer = asked ? emergencyAnswer(text) : null;
-    if (e === 'real' || asked && (answer === 'yes' || e === 'maybe')) {
-      this.d.log?.('emergency_line', { call: this.callRef });
-      this.pendingAccusation = null; this.quiet = true;
-      await this.speak('narrator', EMERGENCY_LINE);
+    if (asked) {
+      if (routeUtterance(g, text).kind === 'repeat') return false; // replayed, and still waiting for its answer
+      const reply = emergencyReply(g, text);
+      if (reply === 'real') return this.emergencyLine();
+      this.hunchSpent = true;
+      if (reply === 'game') return false;
+      await this.speak('narrator', LINES.notEmergency + (this.pendingAccusation ? ` ${this.confirmLine(this.pendingAccusation)}` : ''));
       return true;
     }
-    if (e === 'maybe') { this.pendingEmergency = true; await this.speak('narrator', EMERGENCY_CHECK); return true; }
-    if (answer === 'no' && text.trim().split(/\s+/).length <= 6) { await this.speak('narrator', LINES.notEmergency); return true; }
-    return false;
+    const e = emergency(text, g.kase);
+    if (e === 'real') return this.emergencyLine();
+    if (!e) {
+      if (this.hunchSpent || this.pendingAccusation || !outOfStory(g, text)) return false;
+      this.hunchSpent = true;
+    }
+    this.pendingEmergency = true;
+    await this.speak('narrator', EMERGENCY_CHECK);
+    return true;
+  }
+
+  private async emergencyLine(): Promise<true> {
+    this.d.log?.('emergency_line', { call: this.callRef });
+    this.pendingAccusation = null; this.quiet = true;
+    await this.speak('narrator', EMERGENCY_LINE);
+    // The closing timer must not cut it off if it starts seconds before the end.
+    this.holdUntil = this.playingUntil + 1_000;
+    return true;
   }
 
   private async onPrompt(text: string): Promise<void> {
@@ -446,13 +488,13 @@ export class CallSession {
   }
 
   /** Hang up only after the last line has had time to play: Twilio drops the call the moment it gets 'end'. */
-  private finish(lastLine = '', reason: EndReason = 'verdict'): void {
+  private finish(lastLine = '', reason: EndReason = 'verdict', atLeast = 0): void {
     if (this.ended) return;
     clearTimeout(this.endTimer); clearTimeout(this.silenceTimer);
     this.ending = reason;
     const spw = this.d.secPerWord ?? 0;
     const words = lastLine.trim() ? lastLine.trim().split(/\s+/).length : 0;
-    const wait = spw && words ? Math.max(Math.round(words * spw * 1000), this.playingUntil - Date.now()) + 2000 : 0;
+    const wait = spw && words ? Math.max(Math.round(words * spw * 1000), this.playingUntil - Date.now()) + 2000 : atLeast;
     this.d.log?.('end_scheduled', { call: this.callRef, wait_ms: wait });
     if (!wait) { this.hangUp(); return; }
     this.endTimer = setTimeout(() => this.hangUp(), wait);

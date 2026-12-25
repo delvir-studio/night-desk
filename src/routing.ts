@@ -1,4 +1,4 @@
-import { norm, type Game, type Route } from './engine.js';
+import { norm, type CaseFile, type Game, type Route } from './engine.js';
 
 /**
  * Decides what a caller's sentence asks for. Suspect names become placeholders (@0 @1 @2, @next) and the victim becomes %v,
@@ -20,6 +20,14 @@ export function plain(text: string): string {
   let t = norm(text);
   for (const [a, b] of CONTRACTIONS) t = t.replace(a, b);
   return t.replace(/\s+/g, ' ').trim();
+}
+
+/** Every suspect and the victim, by any of their names, become %p. The text is already plain. */
+export function findSuspectNames(kase: CaseFile, t: string): string {
+  const victim = plain(kase.victim.split(',')[0]!);
+  const names = [victim, ...victim.split(' '), ...kase.suspects.flatMap((s) => [s.name, ...s.name.split(' '), ...s.aliases, ...(s.mishears ?? [])].map((x) => plain(x)))];
+  const alts = [...new Set(names)].filter((n) => n.length > 2).sort((x, y) => y.length - x.length).map(reEsc).join('|');
+  return t.replace(new RegExp(`\\b${TITLE}(?:${alts})(?![a-z0-9])`, 'g'), '%p').replace(/%p(?: %p)+/g, '%p');
 }
 
 const ORDINALS = [

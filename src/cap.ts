@@ -7,8 +7,10 @@ export const CLOSED_TWIML = `<?xml version="1.0" encoding="UTF-8"?><Response><Sa
 export const BUSY_TWIML = `<?xml version="1.0" encoding="UTF-8"?><Response><Say>${BUSY_LINE}</Say><Hangup/></Response>`;
 export const HANGUP_TWIML = '<?xml version="1.0" encoding="UTF-8"?><Response><Hangup/></Response>';
 
-/** Minutes held for every call from the moment it is admitted: the longest a call may last. */
-export const RESERVE_MINUTES = 20;
+/** No call lasts longer than this from its setup, whatever state it is in. */
+export const HARD_STOP_MS = 20 * 60_000 + 45_000;
+/** Minutes held for every call from the moment it is admitted: the longest it can last. */
+export const RESERVE_MINUTES = HARD_STOP_MS / 60_000;
 
 export type Room = 'ok' | 'busy' | 'closed';
 

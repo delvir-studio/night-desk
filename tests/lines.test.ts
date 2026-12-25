@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
-import { BUSY_LINE, BUSY_TWIML, CLOSED_LINE, CLOSED_TWIML, HANGUP_TWIML, MinuteCap } from '../src/cap.js';
+import { BUSY_LINE, BUSY_TWIML, CLOSED_LINE, CLOSED_TWIML, HANGUP_TWIML, HARD_STOP_MS, MinuteCap } from '../src/cap.js';
 import { listCaseFiles } from '../src/cases.js';
 import { loadCase } from '../src/engine.js';
 import { buildServer, isSignedRelayPath, MAX_LIVE_CALLS, relayPath, speechHints, type ServerConfig } from '../src/server.js';
@@ -99,32 +99,32 @@ describe('the daily cap counts calls in progress', () => {
     const stop = cap.start(); t += 5 * 60_000; stop();
     expect(cap.usedMinutes()).toBe(3);
   });
-  it('admits a call only while its 20 minutes, and what the live calls may still use, fit in the day', () => {
+  it('admits a call only while its 20:45, and what the live calls may still use, fit in the day', () => {
     let t = Date.UTC(2030, 0, 1, 1);
-    const cap = new MinuteCap(60, undefined, () => t);
+    const cap = new MinuteCap(62.25, undefined, () => t);
     const stops = [cap.start(), cap.start()];
     expect(cap.room()).toBe('ok'); stops.push(cap.start()); expect(cap.room()).toBe('busy');
-    t += 5 * 60_000; expect(cap.room()).toBe('busy'); // 15 used, 45 still held
+    t += 5 * 60_000; expect(cap.room()).toBe('busy'); // 15 used, 47:15 still held
     for (const s of stops) s(); expect(cap.room()).toBe('ok');
-    cap.addSeconds(25 * 60); expect(cap.room()).toBe('ok'); cap.addSeconds(1); expect(cap.room()).toBe('closed');
+    cap.addSeconds(26.5 * 60); expect(cap.room()).toBe('ok'); cap.addSeconds(1); expect(cap.room()).toBe('closed');
   });
   it('20 callers with 0.1 minutes left are all refused', () => {
     const cap = new MinuteCap(180); cap.addSeconds(179.9 * 60);
     for (let i = 0; i < 20; i++) expect(cap.room()).toBe('closed');
   });
-  it('a full day of callers who all stay the full 20 minutes never passes the cap', () => {
+  it('a full day of callers who all stay the full 20:45 never passes the cap', () => {
     let t = Date.UTC(2030, 0, 1);
     const cap = new MinuteCap(180, undefined, () => t); const live: { stop: () => void; until: number }[] = []; let calls = 0;
-    for (let min = 0; min < 1439; min++, t += 60_000) {
+    for (let step = 0; step < 4 * 1439; step++, t += 15_000) {
       for (const c of live.splice(0)) if (c.until <= t) c.stop(); else live.push(c);
-      while (live.length < MAX_LIVE_CALLS && cap.room() === 'ok') { calls++; live.push({ stop: cap.start(), until: t + 20 * 60_000 }); }
+      while (live.length < MAX_LIVE_CALLS && cap.room() === 'ok') { calls++; live.push({ stop: cap.start(), until: t + HARD_STOP_MS }); }
     }
-    expect(calls).toBe(9); expect(cap.usedMinutes()).toBeCloseTo(180);
+    expect(calls).toBe(8); expect(cap.usedMinutes()).toBeCloseTo(8 * 20.75);
   });
   it('a cap below one reserve still takes one call at a time', () => { const cap = new MinuteCap(5); const stop = cap.start(); expect(cap.room()).toBe('busy'); stop(); expect(cap.room()).toBe('ok'); expect(new MinuteCap(0).room()).toBe('closed'); });
   it('the webhook and the socket both apply it, and a caller refused at the socket hears why', async () => {
     let t = Date.UTC(2030, 0, 1, 12);
-    const s = await server({ cap: new MinuteCap(40, undefined, () => t) });
+    const s = await server({ cap: new MinuteCap(41.5, undefined, () => t) });
     const voice = async () => (await s.post('/voice', { CallSid: sid(3), From: String(Math.random()) })).body;
     expect(await voice()).toContain('<ConversationRelay');
     const a = await s.phone(1); const b = await s.phone(2);

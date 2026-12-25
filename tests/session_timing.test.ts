@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CallSession, FILLER_MS, LINES, MAX_CALL_MS, REPLY_DEADLINE_MS } from '../src/session.js';
 import { EMERGENCY_CHECK, EMERGENCY_LINE } from '../src/emergency.js';
-import { BUSY_LINE, CLOSED_LINE } from '../src/cap.js';
+import { BUSY_LINE, CLOSED_LINE, HARD_STOP_MS } from '../src/cap.js';
 import { loadCase } from '../src/engine.js';
 import { FALLBACK_LINE, MockAdapter, type LlmAdapter } from '../src/llm.js';
 import { DEFAULT_VOICES } from '../src/voices.js';
@@ -14,14 +14,16 @@ afterEach(() => { vi.useRealTimers(); });
 function call(llm: LlmAdapter = new MockAdapter(), secPerWord = 0.42) {
   const out: { m: Outbound; t: number }[] = [];
   const logs: { msg: string; [k: string]: unknown }[] = [];
-  let closed = false;
+  let closed = false; let shutAt = Infinity;
   const t0 = Date.now();
   const kase = loadCase('krln-dead-air.json');
-  const s = new CallSession({ send: (m) => out.push({ m, t: Date.now() - t0 }), close: () => { closed = true; }, llm, kase, voices: DEFAULT_VOICES, dev: true, secPerWord, log: (msg, ctx) => logs.push({ msg, ...ctx }) });
+  const s = new CallSession({ send: (m) => out.push({ m, t: Date.now() - t0 }), close: () => { closed = true; shutAt = Math.min(shutAt, Date.now() - t0); }, llm, kase, voices: DEFAULT_VOICES, dev: true, secPerWord, log: (msg, ctx) => logs.push({ msg, ...ctx }) });
   const send = async (o: object) => { void s.onMessage(JSON.stringify(o)); await vi.advanceTimersByTimeAsync(0); };
   const text = (from = 0) => out.slice(from).map(({ m }) => (m.type === 'text' ? m.token : '')).join('');
   return {
     s, out, logs, kase, text, t0, closed: () => closed,
+    /** When the socket itself was closed. */
+    shut: () => shutAt,
     setup: () => send({ type: 'setup', callSid: 'CA1', customParameters: {} }),
     say: (voicePrompt: string) => send({ type: 'prompt', voicePrompt, last: true }),
     key: (digit: string) => send({ type: 'dtmf', digit }),
@@ -149,9 +151,58 @@ describe('interrupting the verdict', () => {
     await vi.advanceTimersByTimeAsync(10_000);
     expect(c.ended()! - t).toBeLessThan(6_000);
   });
-  it('interrupting that too hangs up at once; plain talk changes nothing', async () => {
-    const c = call(); await c.setup(); await c.say('I accuse Theo'); await c.say('yes'); await c.cut(); await c.say('wait');
-    expect(c.ended()).toBeNull(); await c.cut('Case'); expect(c.ended()).not.toBeNull();
+  it('a second cut-in waits a moment for what the caller is saying, then hangs up', async () => {
+    const c = call(); await c.setup(); await c.say('I accuse Theo'); await c.say('yes'); await c.cut(); await c.cut('Case');
+    expect(c.ended()).toBeNull(); await vi.advanceTimersByTimeAsync(5_000); expect(c.ended()).not.toBeNull();
+    const d = call(); await d.setup(); await d.say('I accuse Theo'); await d.say('yes'); await d.cut(); await d.cut('Case'); await d.say('good one'); expect(d.ended()).not.toBeNull();
+  });
+  it('an emergency said over the verdict, or over the closing line, gets the fixed line once and then the call ends', async () => {
+    for (const cuts of [1, 2]) {
+      const c = call(); await c.setup(); await c.say('I accuse Theo'); await c.say('yes');
+      for (let i = 0; i < cuts; i++) await c.cut();
+      await vi.advanceTimersByTimeAsync(3_000); const m = c.out.length; const t = Date.now() - c.t0; await c.say('I need an ambulance');
+      expect(c.text(m)).toBe(EMERGENCY_LINE);
+      await c.say('I need an ambulance'); expect(c.text(m)).toBe(EMERGENCY_LINE);
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(c.ended()! - t).toBeGreaterThan(EMERGENCY_LINE.split(' ').length * 420); expect(c.ended()! - t).toBeLessThan(20_000);
+    }
+  });
+});
+
+describe('the hard stop at 20:45', () => {
+  const run = async (c: ReturnType<typeof call>, step: number, act: (i: number) => Promise<void>) => { for (let i = 0; i < 40 * MIN / step && !c.closed(); i++) { await vi.advanceTimersByTimeAsync(step); await act(i); } return c.shut(); };
+  it('the reviewer\'s case: "I accuse Theo", "yes", then "I need an ambulance" every 8 seconds ends soon after the verdict', async () => {
+    const c = call(); await c.setup(); await vi.advanceTimersByTimeAsync(12_000); await c.say('I accuse Theo'); await vi.advanceTimersByTimeAsync(6_000); await c.say('yes');
+    const verdictEnds = Date.now() - c.t0 + c.kase.verdictWin.split(/\s+/).length * 420;
+    const shut = await run(c, 8_000, () => c.say('I need an ambulance'));
+    expect(c.text().split(EMERGENCY_LINE)).toHaveLength(2);
+    expect(c.ended()! - verdictEnds).toBeLessThan(16_000); expect(shut).toBeLessThan(HARD_STOP_MS);
+  });
+  it('the same started at every moment of the last two minutes', async () => {
+    for (let start = 18.5 * MIN; start < MAX_CALL_MS; start += 7_000) {
+      const c = call(); await c.setup(); while (Date.now() - c.t0 < start - 20_000) { await vi.advanceTimersByTimeAsync(20_000); await c.key('1'); }
+      await vi.advanceTimersByTimeAsync(start - (Date.now() - c.t0)); await c.say('I accuse Theo'); await c.say('yes');
+      const shut = await run(c, 8_000, () => c.say('I need an ambulance')); expect(shut).toBeLessThanOrEqual(HARD_STOP_MS); c.s.dispose();
+    }
+  });
+  it.each(['I need an ambulance', 'I need help', 'I accuse Theo', 'Where were you?', 'yes', 'repeat that'])('nobody can hold the line by saying "%s"', async (t) => {
+    for (const cut of [false, true]) { const c = call(); await c.setup(); await c.key('1'); expect(await run(c, 9_000, async () => { if (cut) await c.cut(); await c.say(t); })).toBeLessThanOrEqual(HARD_STOP_MS); }
+  });
+  it('nor by any mix of talking, cutting in and pressing keys', async () => {
+    let seed = 7; const rnd = (n: number) => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed % n; };
+    const said = ['I accuse Theo', 'yes', 'no', 'I need an ambulance', 'I need help', 'Where were you?', 'Repeat that', 'Let me talk to Dolores', 'I can\'t breathe', 'recap', 'My house is on fire'];
+    for (let k = 0; k < 25; k++) {
+      const c = call(k % 5 === 0 ? hung : new MockAdapter()); await c.setup();
+      expect(await run(c, 3_000 + rnd(9_000), async () => { const x = rnd(10); if (x < 2) await c.cut(); else if (x < 4) await c.key(String(rnd(4))); else await c.say(said[rnd(said.length)]!); })).toBeLessThanOrEqual(HARD_STOP_MS);
+    }
+  });
+  it('the emergency line is heard to the end even when the 20 minutes run out under it', async () => {
+    for (const before of [16_000, 11_000, 9_000, 4_000]) {
+      const c = call(); await c.setup(); while (Date.now() - c.t0 < MAX_CALL_MS - 40_000) { await vi.advanceTimersByTimeAsync(20_000); await c.key('1'); }
+      await vi.advanceTimersByTimeAsync(MAX_CALL_MS - before - (Date.now() - c.t0)); const t = Date.now() - c.t0; await c.say('I need an ambulance');
+      await vi.advanceTimersByTimeAsync(2 * MIN);
+      expect(c.ended()! - t).toBeGreaterThan(EMERGENCY_LINE.split(' ').length * 420); expect(c.shut()).toBeLessThanOrEqual(HARD_STOP_MS);
+    }
   });
 });
 
@@ -304,5 +355,24 @@ describe('a call refused at the last moment', () => {
     expect(out.map(({ m }) => m)).toEqual([{ type: 'text', token: line, last: true, interruptible: false }, { type: 'end' }]);
     expect(out[1]!.t).toBeGreaterThan(line.split(' ').length * 420); expect(out[1]!.t).toBeLessThan(10_000);
     expect(closed).toBe(true); expect(s.ready).toBe(false); expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+describe('asking on a hunch', () => {
+  it('happens once a call, never while an accusation waits, and not after a clear no', async () => {
+    const c = call(); await c.setup(); await c.key('1');
+    let m = c.out.length; await c.say('The oven blew up'); expect(c.text(m)).toBe(EMERGENCY_CHECK);
+    m = c.out.length; await c.say('No, it\'s the game'); expect(c.text(m)).toBe(LINES.notEmergency);
+    m = c.out.length; await c.say('I have all night'); expect(c.text(m)).not.toBe(EMERGENCY_CHECK);
+    m = c.out.length; await c.say('My husband is hitting me'); expect(c.text(m)).toBe(EMERGENCY_LINE);
+    const d = call(); await d.setup(); await d.say('I accuse Theo'); m = d.out.length; await d.say('I have all night'); expect(d.text(m)).not.toBe(EMERGENCY_CHECK);
+  });
+  it('anything but a clear no or game talk gets the fixed line', async () => {
+    for (const [t, want] of [['I don\'t know', EMERGENCY_LINE], ['What?', EMERGENCY_LINE], ['No', LINES.notEmergency]] as const) { const c = call(); await c.setup(); await c.key('1'); await c.say('I need help'); const m = c.out.length; await c.say(t); expect(c.text(m)).toBe(want); }
+    const c = call(); await c.setup(); await c.key('1'); await c.say('I need help'); await c.say('Let me talk to Theo'); expect(c.s.game.active).toBe('theo');
+  });
+  it('an accusation that was waiting is asked again after a no', async () => {
+    const c = call(); await c.setup(); await c.say('I accuse Theo'); await c.say('I need help'); const m = c.out.length; await c.say('No');
+    expect(c.text(m)).toBe(`${LINES.notEmergency} You are accusing Theo. Is that your final answer?`); await c.say('yes'); expect(c.s.game.over).toBe(true);
   });
 });

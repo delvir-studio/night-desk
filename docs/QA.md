@@ -68,6 +68,7 @@ The table above is the 2026-12-15 record. These rows have changed since:
 - 1.5, 1.6, 3.5: setup deadline is 5 s; idle sockets are limited apart from real calls (8 per address, 64 in total, oldest dropped first); 4 verified calls at once; further callers hear the busy line.
 - 2.3, 2.4, 2.7, 2.8: a suspect is switched only on an outright request; an accusation is confirmed once (`tests/routing.test.ts`).
 - 2.9: empty, broken, slow and stalled replies all end in a spoken line (`tests/session_timing.test.ts`).
-- 2.10, 3.3: the daily cap counts calls in progress, holds 20 minutes for each live call before admitting another, and is saved every 15 s.
-- 2.11, 2.13: the 20-minute limit and the silence hang-up run on timers.
-- Tests: 903 in 12 files. Checked in tests and the simulator, not yet on a phone call.
+- 2.10, 3.3: the daily cap counts calls in progress, holds 20:45 for each live call before admitting another, and is saved every 15 s.
+- 2.11, 2.13: the 20-minute limit and the silence hang-up run on timers, with an absolute stop at 20:45 in every state.
+- Emergency wording: measured on 413 sentences of real need and 441 of story talk (`tests/emergency_cases.ts`). On sentences written after the rules, 16% of real need got no reaction at first measurement, so detection is a help, not a guarantee; the suspects' instructions are the backstop.
+- Tests: 988 in 13 files. Checked in tests and the simulator, not yet on a phone call.
