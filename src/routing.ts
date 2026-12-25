@@ -22,31 +22,44 @@ export function plain(text: string): string {
   return t.replace(/\s+/g, ' ').trim();
 }
 
-/** Every suspect and the victim, by any of their names, become %p. The text is already plain. */
-export function findSuspectNames(kase: CaseFile, t: string): string {
-  const victim = plain(kase.victim.split(',')[0]!);
-  const names = [victim, ...victim.split(' '), ...kase.suspects.flatMap((s) => [s.name, ...s.name.split(' '), ...s.aliases, ...(s.mishears ?? [])].map((x) => plain(x)))];
-  const alts = [...new Set(names)].filter((n) => n.length > 2).sort((x, y) => y.length - x.length).map(reEsc).join('|');
-  return t.replace(new RegExp(`\\b${TITLE}(?:${alts})(?![a-z0-9])`, 'g'), '%p').replace(/%p(?: %p)+/g, '%p');
-}
-
 const ORDINALS = [
   ['first', '1st'], ['second', '2nd'], ['third', '3rd', 'last'],
 ];
 const NUMBERS = [['one', '1'], ['two', '2'], ['three', '3']];
 
+/** The name patterns of one case, built once: a caller's turn can read many clauses. */
+interface NamePatterns { anyone: RegExp; victim: RegExp; suspects: [RegExp, string][] }
+const patterns = new WeakMap<CaseFile, NamePatterns>();
+function namePatterns(kase: CaseFile): NamePatterns {
+  const known = patterns.get(kase);
+  if (known) return known;
+  const alts = (names: string[]) => [...new Set(names.map(plain))].sort((a, b) => b.length - a.length).map(reEsc).join('|');
+  const victim = plain(kase.victim.split(',')[0]!);
+  const victims = [victim, ...victim.split(' ')];
+  const everyone = [...victims, ...kase.suspects.flatMap((s) => [s.name, ...s.name.split(' '), ...s.aliases, ...(s.mishears ?? [])])].filter((n) => n.length > 2);
+  const made: NamePatterns = {
+    anyone: new RegExp(`\\b${TITLE}(?:${alts(everyone)})(?![a-z0-9])`, 'g'),
+    victim: new RegExp(`\\b${TITLE}(?:${victims.map(reEsc).join('|')})(?![a-z0-9'])`, 'g'),
+    suspects: kase.suspects.flatMap((s, i): [RegExp, string][] => [
+      [new RegExp(`\\b${TITLE}(?:${alts([s.name, ...s.aliases, ...(s.mishears ?? [])])})(?![a-z0-9])`, 'g'), `@${i}`],
+      [new RegExp(`\\b(?:the )?(?:${ORDINALS[i]!.join('|')}) (?:suspect|one|person)\\b`, 'g'), `@${i}`],
+      [new RegExp(`\\b(?:suspect number|suspect|number|option) (?:${NUMBERS[i]!.join('|')})\\b`, 'g'), `@${i}`],
+      [new RegExp(`@${i}(?:(?:'s)? @${i})+(?![\\d'])`, 'g'), `@${i}`],
+    ]),
+  };
+  patterns.set(kase, made);
+  return made;
+}
+
+/** Every suspect and the victim, by any of their names, become %p. The text is already plain. */
+export function findSuspectNames(kase: CaseFile, t: string): string {
+  return t.replace(namePatterns(kase).anyone, '%p').replace(/%p(?: %p)+/g, '%p');
+}
+
 function withPlaceholders(g: Game, text: string): string {
-  let t = plain(text);
-  const victim = plain(g.kase.victim.split(',')[0]!);
-  const v = [victim, ...victim.split(' ')].map(reEsc).join('|');
-  t = t.replace(new RegExp(`\\b${TITLE}(?:${v})(?![a-z0-9'])`, 'g'), '%v');
-  g.kase.suspects.forEach((s, i) => {
-    const alts = [...new Set([s.name, ...s.aliases, ...(s.mishears ?? [])].map((x) => plain(x)))].sort((a, b) => b.length - a.length);
-    t = t.replace(new RegExp(`\\b${TITLE}(?:${alts.map(reEsc).join('|')})(?![a-z0-9])`, 'g'), `@${i}`);
-    t = t.replace(new RegExp(`\\b(?:the )?(?:${ORDINALS[i]!.join('|')}) (?:suspect|one|person)\\b`, 'g'), `@${i}`);
-    t = t.replace(new RegExp(`\\b(?:suspect number|suspect|number|option) (?:${NUMBERS[i]!.join('|')})\\b`, 'g'), `@${i}`);
-    t = t.replace(new RegExp(`@${i}(?:(?:'s)? @${i})+(?![\\d'])`, 'g'), `@${i}`);
-  });
+  const names = namePatterns(g.kase);
+  let t = plain(text).replace(names.victim, '%v');
+  for (const [re, to] of names.suspects) t = t.replace(re, to);
   t = t.replace(/\b(?:the |a |an )?(?:next|different|another) (?:suspect|one|person)\b|\b(?:someone|somebody) else\b/g, '@next')
     .replace(/^(?:switch|change) suspects?$/, 'switch to @next');
   return t.replace(/@(\d)'s (?=(?:the )?(?:killer|murderer|culprit|guilty|one who))/g, '@$1 is ');
@@ -70,6 +83,7 @@ function sentences(g: Game, text: string): Sentence[] {
   const raw = text.replace(/[\u2018\u2019]/g, "'").replace(/\b(mr|mrs|ms|dr)\./gi, '$1').replace(/(\d)[.:](\d)/g, '$1 $2')
     // "I accuse... uh, Theo" is one breath.
     .replace(/\b(i accuse|accusing|accuse)[\s,.\u2026-]+(?:(?:uh+|um+|er+)[\s,.\u2026-]+)*(?=[a-z])/gi, '$1 ');
+  if (!/[a-z0-9]/i.test(raw)) return [];
   return (raw.match(/[^.!?]+[.!?]*/g) ?? []).map((s) => ({
     question: /\?/.test(s),
     clauses: s.split(/[,;:\u2014]|\s-+\s|\b(?:but|because of that|and then|and so)\b|\band (?=(?:i|we|let|put|bring|call|get|give|switch|it was)\b)/i).map((c) => withPlaceholders(g, c)).filter(Boolean),
@@ -281,7 +295,7 @@ export function confirmsAccusation(g: Game, id: string, text: string): 'yes' | '
   // Who the caller may mean: the accused by name, by "he" or "she", or by "you" when the accused is the one on the line.
   const subj = [`@${n}`, male ? 'he' : 'she', ...(g.active === id ? ['you'] : [])].join('|');
   const obj = [`@${n}`, male ? 'him' : 'her', ...(g.active === id ? ['you'] : [])].join('|');
-  const extra = `(?:sir|ma'am|maam|mam|madam|detective|operator|please|very sure|go ahead|close the case|i (?:accuse|am accusing) (?:${obj})|(?:i (?:say|know) )?(?:${subj}) (?:did it|did this|done it|(?:killed|murdered) ${VICTIM}|(?:is|are) ${BE_KILLER})|(?:it|that) (?:was|is) (?:${obj})|@${n})`;
+  const extra = `(?:sir|ma'am|maam|mam|madam|detective|operator|please|very sure|go ahead|close the case|i (?:accuse|am accusing) (?:${obj})|(?:i (?:say|know) )?(?:${subj}) (?:did it|did this|done it|(?:killed|murdered) ${VICTIM}|(?:is|are) ${BE_KILLER}(?: as (?:sin|charged|hell|can be))?)|guilty(?: as (?:sin|charged|hell|can be))?|(?:it|that) (?:was|is) (?:${obj})|@${n})`;
   if (new RegExp(`^(?:i accuse |it is |it was )?@${n}(?: did it)?$`).test(t)) return 'repeat';
   // "it is him" alone is not a yes: the first word has to be one.
   if (/^(?:yeah|yes|sure) (?:right|sure)$/.test(t)) return 'unclear'; // as often sarcastic as not

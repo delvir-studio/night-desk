@@ -83,6 +83,27 @@ describe('sockets that are not calls', () => {
   });
 });
 
+describe('one token opens one session', () => {
+  it('a second socket with the same token is closed without a word, during the call and after it', async () => {
+    const s = await server(); const path = relayPath(TOKEN, sid(1));
+    const first = await s.phone(1); expect(first.said).toBeTruthy();
+    expect((await s.phone(1)).said).toBeNull();
+    const again = await s.dial('10.0.0.9', path); again.send(JSON.stringify({ type: 'setup', callSid: sid(1), customParameters: { token: path.split('/').at(-1) } })); await closed(again);
+    expect(s.cap.liveCalls()).toBe(1); expect(first.w.readyState).toBe(first.w.OPEN);
+    first.w.close(); while (s.cap.liveCalls()) await pause(5); const used = s.cap.usedMinutes();
+    expect((await s.phone(1)).said).toBeNull(); expect(s.cap.usedMinutes()).toBe(used); expect(s.cap.liveCalls()).toBe(0);
+    expect((await s.phone(2)).said).toBeTruthy();
+  });
+  it('two sockets racing with the same token: one session', async () => {
+    const s = await server(); const both = await Promise.all([s.phone(1), s.phone(1)]);
+    expect(both.filter((x) => x.said).length).toBe(1); expect(s.cap.liveCalls()).toBe(1);
+  });
+  it('a refused call cannot come back on the same token', async () => {
+    const s = await server({ maxConnections: 1 }); const a = await s.phone(1); expect((await s.phone(2)).said).toBe(BUSY_LINE);
+    a.w.close(); while (s.cap.liveCalls()) await pause(5); expect((await s.phone(2)).said).toBeNull();
+  });
+});
+
 describe('the daily cap counts calls in progress', () => {
   it('adds live time, persists nothing twice, and stops when the call stops', () => {
     let t = Date.UTC(2030, 0, 1, 12);

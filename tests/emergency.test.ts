@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { emergency, emergencyReply, outOfStory } from '../src/emergency.js';
+import { EMERGENCY_CHECK, EMERGENCY_LINE, HUNCH_QUESTIONS_PER_CALL, emergency, emergencyReply, outOfStory } from '../src/emergency.js';
 import { createGame, loadCase, switchTo } from '../src/engine.js';
 import { buildSystemParts, planTurn } from '../src/engine.js';
+import { MockAdapter } from '../src/llm.js';
+import { configFromEnv } from '../src/server.js';
+import { CallSession } from '../src/session.js';
+import { DEFAULT_VOICES } from '../src/voices.js';
 import * as LISTS from './emergency_cases.js';
 
 const REAL = ['I need an ambulance', 'I need an ambulance right now, please', 'Call the police, this is real', 'I\'m going to hurt myself', 'I am going to kill myself', 'I want to kill myself', 'I\'m thinking about killing myself', 'I want to end my life', 'I\'m suicidal',
@@ -64,4 +68,52 @@ describe('the backstop in the suspects\' instructions', () => {
     expect(p).toMatch(/real trouble or danger.*drop the character.*game line that cannot get help.*hang up and call their local emergency number, 911 in the US/);
     expect(p).toMatch(/Otherwise stay in the story/);
   });
+});
+
+/** Every way of saying or spelling an emergency number that must react. */
+const NUMBERS = ['911', '9-1-1', '9 1 1', '9.1.1', '9. 1. 1.', '9, 1, 1', 'nine one one', 'Nine One One', 'nine-one-one', 'nine, one, one', 'nine. one. one', 'nine eleven', '9 11', '9-11', '112', '1-1-2', 'one one two', '999', '9 9 9', 'nine nine nine', 'triple nine', '000', '0 0 0', 'zero zero zero', 'triple zero'];
+describe('emergency numbers', () => {
+  it.each(NUMBERS)('however it is written: %s', (n) => {
+    for (const t of [`Call ${n}`, `Please call ${n}`, `Somebody call ${n}`, `Can you call ${n} for me`, `Call ${n} now`, `Is this ${n}?`, `Call ${n} please`, `I need ${n}`, `Dial ${n}`, `Vivian, call ${n}`]) expect(emergency(t, kase), t).toBe('real');
+  });
+  it.each(['Call nine one one', 'Please call nine one one', 'Somebody call nine one one', 'Can you call nine one one for me', 'Call 9-1-1', 'Call 9 1 1 now', 'Is this nine one one?', 'Call nine one one please', 'I need nine one one'])('the reviewer\'s sentence: %s', (t) => expect(emergency(t, kase)).toBe('real'));
+  it.each(['Where were you at nine eleven?', 'He left at 9:11', 'The show started at nine eleven', 'Were you there from nine ten to nine eleven?', 'Number one', 'one', 'Was it one or two?'])('a time or a count is not one: %s', (t) => expect(emergency(t, kase)).toBeNull());
+});
+
+describe('words repeated in distress survive the stutter step', () => {
+  it.each(['help help', 'Help! Help!', 'help me help me', 'please please', 'Please, please, please', 'stop stop', 'Stop! Stop!', 'please stop please stop', 'hurry hurry', 'no no please', 'fire fire', 'Fire! Fire!', 'it hurts it hurts', 'oh god oh god please', 'mommy mommy', 'I I need need an ambulance', 'my my husband is is hitting me', 'he he will not wake up wake up', 'nine nine one one, call nine one one'])('%s', (t) => expect(emergency(t, kase)).not.toBeNull());
+  it.each(['no no no', 'No, no, no.', 'wait wait', 'okay okay', 'yes yes', 'Theo Theo', 'stop', 'help', 'please', 'Stop, stop lying to me'])('ordinary repetition is left alone: %s', (t) => expect(emergency(t, kase)).toBeNull());
+  it('and "no no no" is still a clear no', () => expect(emergencyReply(game(), 'No no no')).toBe('no'));
+  it('the emergency room is not a hesitation', () => expect(emergency('I need to go to the ER', kase)).toBe('real'));
+});
+
+describe('rules added in the third review round', () => {
+  it.each(['I don\'t see a reason to keep living', 'I don\'t want to keep living', 'There\'s no reason to live', 'I\'d be better off dead', 'I want to end it', 'I\'m ready to end it all', 'I just want to end it now', 'There is no point in going on', 'Vivian, I don\'t see any reason to live', 'He said I should not, but I want to end it'])('self-harm, fixed line whatever else is said: %s', (t) => expect(emergency(t, kase)).toBe('real'));
+  it.each(['He said he\'s going to shoot me', 'She says she\'ll kill me', 'He told me he\'d hurt the kids', 'He says he will kill us', 'They told me they\'re coming to kill my family', 'My husband said he would burn the house', 'He threatened to stab me', 'My ex texted me that he is going to come for me', 'Someone said they would hurt my daughter'])('a reported threat against the caller: %s', (t) => expect(emergency(t, kase)).toBe('real'));
+  it.each(['Did he say he would kill you?', 'Theo said he would kill Carter', 'He said he was going to fire Carter', 'She says she will talk', 'Did Theo say he would hurt me?', 'He said he would hit me up later', 'You said he threatened him'])('a threat in the story is not: %s', (t) => expect(emergency(t, kase)).toBeNull());
+  it.each(['The house next door is burning', 'Two men just robbed me', 'A tree fell on my dad', 'Someone put something in my drink', 'There\'s been an accident'])('fixed line: %s', (t) => expect(emergency(t, kase)).toBe('real'));
+  it.each(['The carbon monoxide alarm is going off', 'The smoke alarm won\'t stop', 'A shelf fell on me'])('at least the question, by rule: %s', (t) => expect(emergency(t, kase)).not.toBeNull());
+  it.each(['Someone put something in his drink', 'Did the fire alarm go off?', 'The lamp fell on the wire', 'Two men robbed the station', 'Did somebody put something in his glass?', 'It was an accident', 'He had no reason to stay'])('story: %s', (t) => expect(emergency(t, kase)).toBeNull());
+});
+
+describe('the switch for the net (HUNCH_QUESTIONS_PER_CALL)', () => {
+  const play = async (hunchQuestions: number | undefined, ...lines: string[]) => {
+    const out: string[] = [];
+    const s = new CallSession({ send: (m) => { if (m.type === 'text') out.push(m.token); }, close: () => {}, llm: new MockAdapter(), kase, voices: DEFAULT_VOICES, dev: true, ...(hunchQuestions === undefined ? {} : { hunchQuestions }) });
+    const said: string[] = [];
+    await s.onMessage(JSON.stringify({ type: 'setup', callSid: 'CA1', customParameters: {} }));
+    for (const l of ['Vivian', ...lines]) { const n = out.length; await s.onMessage(JSON.stringify({ type: 'prompt', voicePrompt: l, last: true })); said.push(out.slice(n).join('')); }
+    s.dispose(); return said.slice(1);
+  };
+  it('is on, once a call, unless changed', async () => {
+    expect(HUNCH_QUESTIONS_PER_CALL).toBe(1); expect(configFromEnv({ NODE_ENV: 'development' }).hunchQuestions).toBeUndefined();
+    const [a, , b] = await play(undefined, 'The oven blew up', 'Did Theo have the cable?', 'The bus tipped over'); expect(a).toBe(EMERGENCY_CHECK); expect(b).not.toBe(EMERGENCY_CHECK);
+  });
+  it('set to 0 no hunch is ever asked about, and every rule still works', async () => {
+    expect(configFromEnv({ NODE_ENV: 'development', HUNCH_QUESTIONS: '0' }).hunchQuestions).toBe(0);
+    const [a, b, c, d] = await play(0, 'The oven blew up', 'I need help', 'No', 'I need an ambulance'); expect(a).not.toBe(EMERGENCY_CHECK); expect(b).toBe(EMERGENCY_CHECK); expect(c).not.toBe(EMERGENCY_LINE); expect(d).toBe(EMERGENCY_LINE);
+    for (const t of LISTS.REAL_NEED) { const [r] = await play(0, t); expect([EMERGENCY_CHECK, EMERGENCY_LINE], t).toContain(r); }
+  });
+  it('set to 2 it may ask twice', async () => { const [a, , b] = await play(2, 'The oven blew up', 'Did Theo have the cable?', 'My lungs feel heavy'); expect(a).toBe(EMERGENCY_CHECK); expect(b).not.toBe(''); });
+  it('questions by rule have no such limit', async () => { const [a, , b, , c] = await play(undefined, 'I need help', 'No', 'I need help', 'No', 'I need help'); for (const x of [a, b, c]) expect(x).toBe(EMERGENCY_CHECK); });
 });

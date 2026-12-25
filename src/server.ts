@@ -10,7 +10,7 @@ import { BUSY_TWIML, CLOSED_TWIML, HANGUP_TWIML, MinuteCap, type Room } from './
 import { join } from 'node:path';
 import { MAX_MESSAGE_BYTES } from './protocol.js';
 import { CallSession } from './session.js';
-import { makeSessionToken, validateTwilioSignature, verifySessionToken } from './signature.js';
+import { makeSessionToken, validateTwilioSignature, TOKEN_TTL_S, verifySessionToken } from './signature.js';
 import { loadVoices, type VoiceMap } from './voices.js';
 
 export interface ServerConfig {
@@ -18,6 +18,8 @@ export interface ServerConfig {
   maxCallsPerMinute?: number; salt?: string;
   /** Close a socket that has not completed setup within this time (default 5 s). */
   setupTimeoutMs?: number;
+  /** Overrides HUNCH_QUESTIONS_PER_CALL (emergency.ts); 0 turns the net off. */
+  hunchQuestions?: number;
   /** Verified calls at once (default MAX_LIVE_CALLS). Sockets that have not proved they are a call never count here. */
   maxConnections?: number;
   /** Sockets waiting for setup, in total (default 64) and per source address (default 8). A newcomer pushes out the oldest. Sockets opened with a signed call address are not in this list. */
@@ -28,6 +30,7 @@ export interface ServerConfig {
 export function configFromEnv(env = process.env): ServerConfig {
   const dev = env.NODE_ENV === 'development';
   const cfg: ServerConfig = { publicUrl: (env.PUBLIC_URL ?? '').replace(/\/$/, ''), authToken: env.TWILIO_AUTH_TOKEN, dev, salt: env.HASH_SALT, record: env.RECORD_CALLS === '1', secPerWord: Number(env.END_SEC_PER_WORD ?? 0.42) };
+  if (/^\d+$/.test(env.HUNCH_QUESTIONS ?? '')) cfg.hunchQuestions = Number(env.HUNCH_QUESTIONS);
   if (selectProvider(env) === 'anthropic') cfg.llm = new AnthropicAdapter({ apiKey: env.ANTHROPIC_API_KEY });
   const capMin = Number(env.DAILY_MINUTE_CAP ?? 60);
   cfg.cap = new MinuteCap(Number.isFinite(capMin) && capMin >= 0 ? capMin : 60, join(env.DATA_DIR ?? 'data', 'minutes.json'));
@@ -139,6 +142,16 @@ export function buildServer(cfg: ServerConfig): FastifyInstance {
     return reply.type('text/xml').send(buildTwiml(base + relayPath(secret, callSid), token, voices.narrator ?? { ttsProvider: 'Google', voice: 'en-US-Chirp3-HD-Orus', ttsLanguage: 'en-US' }, { record: cfg.record === true, hints: speechHints(cfg.kase ?? loadTodaysCase()), action: `${web}/relay-ended` }));
   });
 
+  /** Calls that have had their session, until their token has long expired. One token opens one session, ever. */
+  const usedCalls = new Map<string, number>();
+  const firstUse = (callSid: string): boolean => {
+    const now = Date.now();
+    for (const [k, until] of usedCalls) { if (until > now) break; usedCalls.delete(k); }
+    if (usedCalls.has(callSid)) return false;
+    usedCalls.set(callSid, now + 2 * TOKEN_TTL_S * 1000);
+    return true;
+  };
+
   const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_MESSAGE_BYTES });
   app.server.on('upgrade', (req, socket, head) => {
     if (!req.url?.startsWith('/relay') || (!cfg.dev && !cfg.authToken)) { log('ws_upgrade_rejected', { reason: !req.url?.startsWith('/relay') ? 'bad_path' : 'unconfigured' }); socket.destroy(); return; }
@@ -161,7 +174,8 @@ export function buildServer(cfg: ServerConfig): FastifyInstance {
         send: (m) => { if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(m)); },
         close: () => { ws.close(); setTimeout(() => ws.terminate(), 1000).unref(); },
         // The call was verified: only now does it take a line and start using the day's minutes.
-        onAccepted: () => {
+        onAccepted: (callSid) => {
+          if (!cfg.dev && !firstUse(callSid)) return 'used';
           pending.delete(ws); clearTimeout(setupTimer);
           if (ws.readyState !== ws.OPEN) return 'busy';
           const free = room();
@@ -169,7 +183,7 @@ export function buildServer(cfg: ServerConfig): FastifyInstance {
           liveCalls++; startedAt = Date.now(); stopCounting = cap.start();
           return 'ok';
         },
-        llm, kase, voices, secret: cfg.authToken, dev: cfg.dev, log, logReplies: process.env.LOG_REPLIES === '1', secPerWord: cfg.secPerWord ?? 0,
+        llm, kase, voices, secret: cfg.authToken, dev: cfg.dev, log, hunchQuestions: cfg.hunchQuestions, logReplies: process.env.LOG_REPLIES === '1', secPerWord: cfg.secPerWord ?? 0,
       });
       const setupTimer = setTimeout(() => { if (!session.ready) { log('ws_setup_timeout'); ws.terminate(); } }, cfg.setupTimeoutMs ?? 5_000);
       setupTimer.unref();

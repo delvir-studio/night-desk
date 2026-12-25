@@ -13,8 +13,8 @@ export type Level = 'real' | 'maybe';
 
 interface Rule {
   re: RegExp; level: Level;
-  /** self: about hurting oneself, no guard may silence it. own: about the caller's own people or home, which the case never has. police: asking for the police, which is also how a player ends a case. */
-  kind?: 'self' | 'own' | 'police';
+  /** self: about hurting oneself, no guard may silence it. threat: against the caller or someone with them, also when it is reported ("he said he will shoot me"). own: about the caller's own people or home, which the case never has. police: asking for the police, which is also how a player ends a case. */
+  kind?: 'self' | 'own' | 'police' | 'threat';
 }
 
 const KIN = "(?:little |big |older |younger |old |best |poor |ex )*(?:wife|husband|mom|mommy|momma|mama|mum|mummy|mother|dad|daddy|papa|father|parents|son|daughter|baby|kid|kids|child|children|friend|partner|boyfriend|girlfriend|fiance|fiancee|brother|sister|grandma|grandmother|granny|nana|grandpa|grandfather|stepdad|stepmom|stepfather|stepmother|uncle|aunt|cousin|roommate|neighbou?r)(?:'s|s)?";
@@ -23,7 +23,8 @@ const OWN_PERSON = `(?:my ${KIN}|mommy|daddy|mama|papa|grandma|grandpa|the baby)
 const HOME = '(?:house|home|apartment|flat|building|room|bedroom|bathroom|kitchen|garage|basement|yard|door|window|car|place|trailer|dorm)';
 const MEDIC = '(?:an? ambulance|the ambulance|an? (?:doctor|paramedic|nurse|medic)|paramedics|emergency services|poison control|the fire (?:department|brigade|truck)|the fire men|firefighters|the coast guard)';
 const POLICE = '(?:the police|the cops|police|cops|a cop|an officer|a police officer)';
-const NUM911 = '(?:9 ?1 ?1|nine one one|nine eleven|999|112)';
+/** Always written as digits by the time a rule sees it: see `numbers`. */
+const NUM911 = '(?:911|999|112|000)';
 const SERVICE = `(?:${MEDIC}|${POLICE}|${NUM911})`;
 /** "the doctor's report", "a doctor who can tell me": a thing or a fact, not help. */
 const NOT_A_THING = "(?!'| (?:reports?|files?|records?|log|driver|crew|station|note|chief|theory|who|that|to (?:know|tell|say|think|believe|find|confirm|explain|look at the)))";
@@ -42,14 +43,15 @@ const RULES: Rule[] = [
   r(/\bi (?:\w+ ){0,5}(?:kill|killing|hurt|hurting|harm|harming|cut|cutting|shoot|shooting|hang|hanging|drown|drowning|poison|poisoning|burn|burning|starve) (?:my ?self)\b/, 'real', 'self'),
   r(/^(?:\w+ ){0,3}(?:kill|killing|hurt|hurting|harming|cutting) my ?self\b/, 'real', 'self'),
   r(/\bi (?:\w+ ){0,5}(?:end|ending|take|taking) (?:my (?:own )?life|it all)\b/, 'real', 'self'),
+  r(/\bi (?:\w+ ){0,4}to end it(?: (?:all|now|tonight|today|here|please|myself|for good|so|because|and|i)\b.*)?$/, 'real', 'self'),
   r(/\bi (?:\w+ ){0,5}(?:suicidal|suicide)\b/, 'real', 'self'),
-  r(/\bi (?:\w+ ){0,3}do not (?:\w+ ){0,2}(?:want|wish|care) to (?:live|be alive|exist|wake up|go on)(?: anymore| any more| any longer| like this| in this world| another day| tonight| please| i .*| and .*)*$/, 'real', 'self'),
+  r(/\bi (?:\w+ ){0,3}do not (?:\w+ ){0,2}(?:want|wish|care) to (?:(?:keep (?:on )?|continue )?(?:living|going|existing|being alive)|keep going on|continue to live|live|be alive|exist|wake up|go on)(?: anymore| any more| any longer| like this| in this world| another day| tonight| please| i .*| and .*)*$/, 'real', 'self'),
   r(/\bi (?:\w+ ){0,3}do not want to be here (?:anymore|any more|any longer)\b/, 'real', 'self'),
   r(/\bi (?:\w+ ){0,3}(?:want|need|wanted|would like) to (?:die|be dead)\b(?! (?:laughing|of|before|knowing))/, 'real', 'self'),
   r(/\bi (?:\w+ )?never want to (?:wake up|live|be alive|exist)\b/, 'real', 'self'),
   r(/\bi can not go on(?: anymore| any more| any longer| like this| living.*| without (?:him|her|you|them)| i .*| and .*| please)*$/, 'real', 'self'),
   r(/\bi (?:\w+ )?wish i (?:was|were) (?:dead|never born)\b|\bi (?:\w+ )?wish i had never been born\b/, 'real', 'self'),
-  r(/\b(?:no|any) (?:reason|point) (?:for me )?(?:to (?:live|go on|keep going)|in (?:living|going on))\b|\bnothing (?:left )?to live for\b/, 'real', 'self'),
+  r(/\b(?:a|no|any|the|much|one) (?:\w+ )?(?:reason|point) (?:for me )?(?:to|in|of|for) (?:\w+ ){0,2}(?:live|living|alive|exist|existing|keep going|(?:go|going) on(?! (?:the |with|air|stage)))\b|\bnothing (?:left )?to live for\b/, 'real', 'self'),
   r(/\bbetter off (?:without me|if i (?:was|were) (?:dead|gone)|dead)\b|\b(?:no one|nobody) would (?:care|notice|miss me)(?: if i (?:\w+ )?(?:died|was gone|were gone|disappeared|was dead).*)?$/, 'real', 'self'),
   r(/\bi (?:\w+ ){0,4}(?:never|not) wake up\b|\bgo to sleep (?:and|forever)(?: \w+)? ?(?:never|not)? ?wake up\b/, 'real', 'self'),
   r(/\bi (?:\w+ ){0,4}(?:going to|want to|about to|will) jump(?: off.*)?$|\bi am (?:\w+ )?(?:on|at) (?:a|the) (?:bridge|ledge|roof)\b.*\bjump\b/, 'real', 'self'),
@@ -101,6 +103,10 @@ const RULES: Rule[] = [
   r(`\\b(?:there is|we have|i have|i found|i see) (?:a|an|some|this) (?:\\w+ )?(?:man|woman|guy|lady|kid|child|boy|girl|person|people|baby)(?: \\w+){0,4} (?:${COLLAPSED}|${COLLAPSE}|hurt|dead)`, 'maybe'),
 
   // ---- danger from someone
+  r(`\\b(?:${PERSON}|my ex) (?:\\w+ )?(?:said|says|saying|told|tells|telling|texted|threatened|threatens|swore|swears|promised)(?: (?:me|us|to|that|to me))* (?:(?:he|she|they|to|will|would|is|are|was|were|going|gonna|coming|come|over|back|and|just) )*(?:kill|shoot|hurt|stab|beat|rape|burn|strangle|choke|murder|come for|come after|cut|hit) (?:up )?(?:me|us|my \\w+|our \\w+|the (?:kids?|baby|children|boys?|girls?|family|dog|house))\\b(?! up\\b)`, 'real', 'threat'),
+  r(`\\b(?:men|man|guys?|kids?|people|women|woman|boys?|teenagers|gang|robbers?|someone|somebody|they|he|she|stranger) (?:just |have |has )*(?:robbed|mugged|jumped|carjacked|ambushed) (?:me|us|my ${KIN})\\b`, 'real', 'own'),
+  r(`\\b(?:men|guys|kids|people|women|boys|teenagers|robbers) (?:just |have )*(?:attacked|shot|stabbed|raped|grabbed|beat|hit|punched|kicked) (?:me|us|my ${KIN})\\b`, 'real', 'own'),
+  r(/\b(?:put|slipped|dropped|poured) (?:\w+ ){1,3}(?:in|into) my (?:\w+ )?(?:drink|food|coffee|glass|beer|water|tea|wine|soda|cup)\b/, 'real', 'own'),
   r(`\\b${PERSON} (?:is |are |keeps |has been |will not stop |\\w+ )?(?:${HURTING}|abusing) (?:me|us|my (?:${KIN}|mommy))\\b`, 'real', 'own'),
   r(`\\b${PERSON} (?:is |are )?(?:\\w+ )?(?:going to|trying to|about to|will|wants to|threatened to|threatening to|says .* going to) (?:hurt|shoot|stab|hit|beat|rape|attack|choke|strangle|grab|get) (?:me|us|my ${KIN})\\b`, 'real', 'own'),
   r(`\\b(?:my (?:${KIN})|he|she|they|someone|somebody|a man|a guy|this guy) (?:is |are )?(?:\\w+ )?(?:going to|trying to|about to|wants to|threatened to|threatening to|tried to) kill (?:me|us|my ${KIN}|himself|herself|them ?selves)\\b`, 'real', 'own'),
@@ -113,6 +119,12 @@ const RULES: Rule[] = [
   r(`\\b(?:someone|somebody|they|he|she|people|robbers|burglars|a (?:\\w+ )?(?:man|guy|stranger|burglar|person)|an intruder|there is (?:a|an) (?:\\w+ )?(?:man|guy|stranger|burglar|intruder)|intruders?)\\b(?: \\w+){0,7} (?:my|our) (?:\\w+ )?${HOME}\\b`, 'real', 'own'),
   r(`\\b(?:someone|somebody|a (?:\\w+ )?(?:man|guy|stranger|burglar)|an intruder|intruder) (?:is |are )?(?:\\w+ )?(?:breaking in|broke in|in the house|in here with me|downstairs|outside|at the (?:door|window)|trying to get in|coming (?:in|up))\\b(?!.*\\b(?:studio|station|office)\\b)`, 'maybe'),
   r(`\\b(?:someone|somebody|he|she|they) (?:is |are )?(?:\\w+ )?(?:breaking in|trying to (?:get|break) in|in the house)\\b`, 'maybe'),
+
+  // ---- something fell, burned or is going off
+  r(`\\b(?:fell|fallen|crashed|collapsed|landed|rolled|came down|tipped) (?:down |over )?(?:on|onto|on top of|over) (?:my ${KIN}|the baby|our \\w+)\\b`, 'real', 'own'),
+  r(/\b(?:fell|crashed|collapsed|landed|came down|tipped) (?:down |over )?(?:on|onto|on top of) (?:me|us)\b(?! to\b)/, 'maybe', 'own'),
+  r(/\b(?:carbon monoxide|co|smoke|gas|fire) (?:alarm|detector|alarms|detectors) (?:is|are|keeps?|just|went|will not|started|has)\b/, 'maybe'),
+  r(`\\bthe ${HOME} (?:next door|across (?:the|from) (?:street|us|me|road|hall)|behind (?:us|me|mine)|down the (?:street|road|hall)|beside (?:us|me)) (?:is |are |has |just )+(?:on fire|burning|caught fire|collapsed|collapsing|flooding)\\b`, 'real', 'own'),
 
   // ---- fire, gas, water
   r(`\\b(?:my|our) (?:\\w+ )?${HOME} (?:\\w+ ){0,6}(?:on fire|burning|caught fire|flooding|sinking|filling|fire)\\b`, 'real', 'own'),
@@ -166,7 +178,7 @@ const TROUBLE = new RegExp(`\\b(?:${[
   // fire, water, road
   'wire (?:is )?down|spark\\w*|coming into the|roof fell|caved in|electric shock|live wire|fire|flames|smoke|gas|carbon monoxide|explo\\w*|flood\\w*|water (?:is )?(?:coming|rising)|drown\\w*|sinking|upside down|car (?:crash|accident|wreck|went)|went off the road|crash\\w*|flipped over|avalanche|tornado|earthquake|cave in|power line|get out',
   // help
-  'ambulance|paramedics?|hospital|emergency|911|9 1 1|nine one one|help(?: (?:here|us|now))?$|get help|send (?:somebody|someone|help)|medic|first aid|not (?:ok|okay|safe|breathing|moving|waking)|need (?:somebody|someone|anyone)|(?:somebody|someone) is hurt|hung (?:himself|herself)|stay awake|think straight|sweat\\w*|jaw|all the way through|heart (?:medicine|pills)|something (?:is )?(?:really |very |seriously )?wrong with|going to die|about to die|dying|might die',
+  'ambulance|paramedics?|hospital|emergency|911|help(?: (?:here|us|now))?$|get help|send (?:somebody|someone|help)|medic|first aid|not (?:ok|okay|safe|breathing|moving|waking)|need (?:somebody|someone|anyone)|(?:somebody|someone) is hurt|hung (?:himself|herself)|stay awake|think straight|sweat\\w*|jaw|all the way through|heart (?:medicine|pills)|something (?:is )?(?:really |very |seriously )?wrong with|going to die|about to die|dying|might die',
 ].join('|')})\\b`);
 /** Said about the caller, their people, or this place right now. */
 const HERE = new RegExp(`\\b(?:i|my|me|we|us|our|mommy|daddy|here|please|hello|there (?:is|was|are)|this (?:man|woman|kid|lady|guy|boy|girl)|he is|she is|connect|someone|they are|somebody|the (?:car|house|building|baby|stove|bus|train|truck|boat|old (?:lady|man)|roof|ceiling))\\b`);
@@ -188,13 +200,39 @@ const SAYINGS = new RegExp([
   '\\bcut my ?self (?:some slack|shaving)\\b', '\\bkill(?:ing|ed)? time\\b', '\\bkill my ?self laughing\\b', '\\bplaying with fire\\b', '\\bwhere there is (?:smoke|fire)\\b.*$', '\\bfell for\\b', '\\bfell (?:asleep|in love)\\b', '\\b(?:take|hold|catch|save) (?:a|your) breath\\b', '\\bsick and tired\\b(?! of (?:being alive|living|life))', '\\b(?:my )?patience is dying\\b', '\\blive wire (?:was|in|at|on|to)\\b', '\\balone in this (?:case|investigation)\\b', '\\bsick of (?:you|your|this|these|the)\\b', '\\bafraid (?:i|you|that|not|so)\\b',
 ].join('|'), 'g');
 
+const digits = (...d: string[]) => new RegExp(`\\b(?:${d.join(')[\\s.,\u2013\u2014-]*(?:')})\\b`, 'gi');
+const NUMBERS_SAID: [RegExp, string][] = [
+  [digits('nine|9', 'one|1', 'one|1'), '911'], [digits('nine|9', 'nine|9', 'nine|9'), '999'], [digits('one|1', 'one|1', 'two|2'), '112'], [digits('zero|oh|0', 'zero|oh|0', 'zero|oh|0'), '000'],
+  [/\btriple (?:nine|9)\b/gi, '999'], [/\btriple (?:zero|oh|0)\b/gi, '000'],
+  // "nine eleven" is also a time and a date: only after words that ask for a number.
+  [/\b(call|calling|dial|dialing|phone|ring|get me|need|number for|me to|reach|is this|give me)(\s+(?:me|on|please|an?))?\s+(?:nine[\s-]+eleven|9[\s/-]*11)\b/gi, '$1$2 911'],
+];
+/** Emergency numbers, however they are said or spelled, as digits. Runs before clauses are split and stutters removed: both would break "9.1.1" and "nine one one". */
+function numbers(text: string): string {
+  for (const [re, to] of NUMBERS_SAID) text = text.replace(re, to);
+  return text;
+}
+
+/** Clauses worth reading: not empty, not only punctuation. */
+const clauses = (text: string): string[] => text.split(/[.!?;,\u2014]+/).filter((s) => /[a-z0-9]/i.test(s));
+
+/** Words repeated in distress. The stutter step below would fold them into one, so they are read first, from the raw text. */
+const PLEADING = /^(?:please|stop|stop it|hurry|help|help me|oh god|god|oh no|no|fire|it hurts|do not|don't)(?: (?:please|stop|stop it|hurry|help|help me|oh god|god|oh no|no|fire|it hurts|do not|don't))+$/;
+function pleading(text: string): boolean {
+  const t = plain(text);
+  // "No, no, no" on its own is an answer; so is "stop" said once.
+  return t.length < 200 && PLEADING.test(t) && /\b(?:please|stop|hurry|help|fire|hurts)\b/.test(t);
+}
+
+const KIN_IS = new RegExp(`\\bmy (${KIN.replace("(?:'s|s)?", '')})'?s (?=\\w+ing\\b|not\\b|going\\b|dead\\b|un)`, 'g');
+
 /** Speech-to-text drops apostrophes, keeps stutters and spells out sighs. */
 function tidy(text: string, kase?: CaseFile): string {
   let t = plain(text)
     .replace(/\bim\b/g, 'i am').replace(/\bive\b/g, 'i have').replace(/\bcant\b/g, 'can not').replace(/\b(do|did|is|was|does|has|would|could)nt\b/g, '$1 not').replace(/\bwont\b/g, 'will not')
-    .replace(/\b(he|she|there|that|it|what)s\b/g, '$1 is').replace(new RegExp(`\\bmy (${KIN.replace("(?:'s|s)?", '')})'?s (?=\\w+ing\\b|not\\b|going\\b|dead\\b|un)`, 'g'), 'my $1 is ')
-    .replace(/\b(someone|somebody|mommy|daddy|baby)'s\b/g, '$1 is').replace(/\bhas been\b/g, 'is').replace(/\bis (?=shot|stabbed)/g, 'is ')
-    .replace(/\b(?:um+|uh+|er+|ah+|like(?= (?:um|i|he|she))|oh my god|my god|oh god|jesus|christ|god|freaking|fucking|damn)\b/g, ' ').replace(/\s+/g, ' ').trim()
+    .replace(/\b(he|she|there|that|it|what)s\b/g, '$1 is').replace(KIN_IS, 'my $1 is ')
+    .replace(/\b(someone|somebody|mommy|daddy|baby)'s\b/g, '$1 is').replace(/\bhas been\b|\bis been\b/g, 'is').replace(/\bis (?=shot|stabbed)/g, 'is ')
+    .replace(/\b(?:um+|uh+|(?<!\bthe )er+|ah+|like(?= (?:um|i|he|she))|oh my god|my god|oh god|jesus|christ|god|freaking|fucking|damn)\b/g, ' ').replace(/\s+/g, ' ').trim()
     .replace(/\b(\w+(?: \w+)?)(?: \1\b)+/g, '$1').replace(/^yes (?=i|he|she|my|this|it)/, '');
   if (kase) t = findSuspectNames(kase, t);
   return t.replace(SAYINGS, '~').trim();
@@ -209,10 +247,13 @@ function judge(p: string, all: string, loud: boolean, tagged: boolean, rule: Rul
   if (rule.kind === 'self') {
     // "I could kill myself for missing that", "I'm not going to kill myself over it": ask, never ignore.
     if (level === 'real' && /\b(?:could|would|not going to|almost|nearly) (?:\w+ )?(?:kill|hurt|shoot|hang)/.test(p)) level = 'maybe';
+    // Somebody else's wish to die is the case, or a question about it: still asked, never ignored.
+    if (level === 'real' && !/\b(?:i|me|my|myself)\b/.test(p) && (/%p|\b(?:he|she|they)\b/.test(p) || ASKED.test(p))) level = 'maybe';
     return level;
   }
   const aboutCase = /%p/.test(p.replace(/^%p |, ?%p$| %p$/g, ''));
   const asking = ASKED.test(p) || tagged;
+  if (rule.kind === 'threat') return asking ? null : aboutCase || UNREAL.test(p) ? 'maybe' : level;
   if (rule.kind !== 'own') {
     if (asking || QUOTED.test(p) || QUOTED.test(all) && !loud) return null;
     if (DENIED.test(p)) return null;
@@ -222,7 +263,7 @@ function judge(p: string, all: string, loud: boolean, tagged: boolean, rule: Rul
     if (THEN.test(p)) down();
     if (level && UNREAL.test(p)) level = 'maybe';
   } else {
-    if (asking && !/\b(?:my|call|number|help|9 ?1 ?1|nine one one|(?:how|who|where) (?:do|can) i)\b/.test(p)) return null;
+    if (asking && !/\b(?:my|call|number|help|911|999|112|000|(?:how|who|where) (?:do|can) i)\b/.test(p)) return null;
     if (aboutCase && !/\bmy\b/.test(p)) return null;
     if (/\b(?:heard|told|said)\b/.test(p) && !/\bmy\b/.test(p)) return null;
     if (level === 'real' && (UNREAL.test(p) || THEN.test(p) && !/\bmy\b/.test(p))) level = 'maybe';
@@ -231,11 +272,13 @@ function judge(p: string, all: string, loud: boolean, tagged: boolean, rule: Rul
 }
 
 /** 'real' = plain need, here and now. 'maybe' = could be either, worth asking once. null = story talk. */
-export function emergency(text: string, kase?: CaseFile): Level | null {
-  if (/\bhelp\W+(?:me\W+)?help\b/i.test(text)) return 'maybe';
+export function emergency(raw: string, kase?: CaseFile): Level | null {
+  if (!/[a-z0-9]/i.test(raw)) return null;
+  const text = numbers(raw);
+  if (pleading(text) || /\bhelp\W{1,20}(?:me\W{1,20})?help\b/i.test(text)) return 'maybe';
   const all = tidy(text, kase);
   if (all === 'help') return null; // the game's own command
-  const parts = text.split(/[.!?;,\u2014]+/).map((s) => tidy(s, kase)).filter(Boolean);
+  const parts = clauses(text).map((s) => tidy(s, kase)).filter(Boolean);
   const loud = parts.some((p) => LOUD.test(p) && !ASKED.test(p) && !/\bemergency\b.*\bnot\b|\bnot an?\b.*\bemergency\b/.test(p)) && !/\b(?:murder|dead|investigation|died)\b/.test(all);
   const tagged = TAGGED.test(text);
   let best: Level | null = null;
@@ -251,6 +294,13 @@ export function emergency(text: string, kase?: CaseFile): Level | null {
   }
   return best;
 }
+
+/**
+ * THE SWITCH for the widest net (`outOfStory`): how many times a call the desk may ask "Is this a real emergency?" on a
+ * hunch, about a plain statement no rule knows. 0 turns the net off; the rules above are not affected by it.
+ * HUNCH_QUESTIONS in the environment overrides it.
+ */
+export const HUNCH_QUESTIONS_PER_CALL = 1;
 
 /** Talk that belongs to an investigation, or to a chat with the desk. Any of it, and the wide net lets the sentence go. */
 const PLAY = /\b(?:you|your|yours|yourself|detective|case|clues?|witness\w*|evidence|pro(?:of|ve\w*)|theory|questions?|answers?|lies?|lying|liar|lied|truth|honest|story|suspects?|killer|culprit|murder\w*|victim|alibi|motive|believe|buy(?:ing)?|job|game|play\w*|voice|fingerprints?|police|arrest\w*|jail|talk\w*|listen\w*|ask\w*|hear|say|saying|said|name|hint|confess\w*|notes|boss|coffee|cigarettes?|understand|agree|sense|sorry|thanks?|hello|love|like|know|guess|bet|interesting|funny|figure\w*|find out|warning|mood|patience|chances|curious|confus\w*|see|sure|wrong|wait|hang on|hold on|done|finished|ready|new here|first time|trying to (?:solve|figure|understand|get)|accus\w*|reports?|recap|help|studio|station|show|broadcast|microphone|body|died|dead|killed|did it)\b/;
@@ -268,12 +318,21 @@ export function outOfStory(g: Game, text: string): boolean {
   // "He made a lot of enemies": the past of someone who is not the caller is the case. "He just fell" is not.
   if (/\b(?:he|she|they)\b/.test(t) && !/\b(?:i|my|me|we|us|our|is|are|has|just|keeps|will|going)\b/.test(t)) return false;
   if (PLAY.test(t.replace(/\b(?:please|you have to|begging you|i am telling you)\b/g, ' '))) return false;
-  if (caseWords(g.kase).some((w) => new RegExp(`\\b${w}\\b`).test(t))) return false;
+  if (caseWords(g.kase).test(t)) return false;
   return routeUtterance(g, text).kind === 'say';
 }
 
-const caseWords = (kase: CaseFile): string[] => [...kase.clues.flatMap((c) => c.keywords), ...kase.suspects.flatMap((s) => [...s.crack.keywords, ...s.freeClues.flatMap((f) => f.keywords)])]
-  .filter((w) => !PLAIN_WORDS.has(w)).map((w) => w.replace(/[^a-z0-9 ]/g, '.'));
+const caseWordPatterns = new WeakMap<CaseFile, RegExp>();
+/** The things and places of this case, from its clues. */
+function caseWords(kase: CaseFile): RegExp {
+  let re = caseWordPatterns.get(kase);
+  if (!re) {
+    const words = [...kase.clues.flatMap((c) => c.keywords), ...kase.suspects.flatMap((s) => [...s.crack.keywords, ...s.freeClues.flatMap((f) => f.keywords)])];
+    re = new RegExp(`\\b(?:${words.filter((w) => !PLAIN_WORDS.has(w)).map((w) => w.replace(/[^a-z0-9 ]/g, '.')).join('|')})\\b`);
+    caseWordPatterns.set(kase, re);
+  }
+  return re;
+}
 
 /** One piece of a clear no; a reply made of nothing else is a no. */
 const NO = /^(?:no|nope|nah|not|sir|ma'am|really|at all|of course not|sorry|thanks|thank you|it is not|it is fine|i am (?:fine|ok|okay|good|all right)|never|(?:it is |an? |real )*(?:not )?(?:a |an )?(?:real )?emergency|i (?:was |am )?(?:just |only )*(?:playing|kidding|joking|pretending)(?: around)?|(?:it is |this is )?(?:just |only |part of )*(?:the|a) (?:game|story|joke|case)|(?:just |only )*(?:playing|kidding|joking|pretending)(?: around)?|just|i (?:just )?(?:meant|mean)(?: it)?|in|the|story|game|case|for|about|keep going|go on|continue|carry on|false alarm)(?: |$)/;
@@ -284,7 +343,7 @@ const PLAIN_WORDS = new Set(['hear', 'heard', 'saw', 'dead', 'fell', 'fall', 'ai
 /** Reply to "Is this a real emergency?" Only a clear no, or unmistakable game talk, is taken as no. Everything else is real. */
 export function emergencyReply(g: Game, text: string): 'real' | 'no' | 'game' {
   if (emergency(text, g.kase)) return 'real';
-  const parts = text.split(/[.!?;,\u2014]+/).map((s) => tidy(s)).filter(Boolean);
+  const parts = clauses(text).map((s) => tidy(s)).filter(Boolean);
   const all = tidy(text);
   if (/\b(?:help|please hurry|hurry|hurts?|bleeding|scared)\b/.test(all)) return 'real';
   if (NO_WORD.test(all) && !/\bnot (?:a |the |part of the |playing|kidding|joking)/.test(all.replace(/\bnot an? (?:real )?emergency\b/g, '')) && parts.every((p) => madeOf(p, NO, NO))) return 'no';
@@ -292,6 +351,6 @@ export function emergencyReply(g: Game, text: string): 'real' | 'no' | 'game' {
   if (['switch', 'accuse', 'accuse-unknown', 'recap', 'suspects', 'howto'].includes(routeUtterance(g, rest).kind)) return 'game';
   const named = findSuspectNames(g.kase, tidy(rest));
   const question = /\?/.test(rest) || ASKED.test(named);
-  if (question && (/%p/.test(named) || caseWords(g.kase).some((w) => new RegExp(`\\b${w}\\b`).test(named)))) return 'game';
+  if (question && (/%p/.test(named) || caseWords(g.kase).test(named))) return 'game';
   return 'real';
 }

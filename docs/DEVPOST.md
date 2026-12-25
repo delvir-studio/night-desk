@@ -36,7 +36,7 @@ Numbers below come from this repo and our own test calls on 2026-12-15.
 
 | Claim | Number | Source |
 | --- | --- | --- |
-| Automated tests | 988 passing, 13 test files | `npm test` (vitest) |
+| Automated tests | 1135 passing, 14 test files | `npm test` (vitest) |
 | Time from the caller's final transcript to the first streamed token | median 489 ms, mean 506 ms, range 377 to 750 ms (15 replies) | `reply_start` `latency_ms` log lines from the droplet journal, 2026-12-15. This is server side; it does not include speech recognition or voice synthesis. |
 | Voice check on the live line | 2 calls, all 6 suspects of the two newest cases switched and replied, 0 Twilio alerts | `suspect_switch` and `reply_done` events in the journal; Twilio Monitor Alerts API empty; the call notifications for both calls empty. Checked by events, not by listening. |
 | Cases | 3 | `cases/` |

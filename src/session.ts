@@ -3,7 +3,7 @@ import {
   accuse, applyInterrupt, interruptReaction, truncateAssistantTurn, buildSystemParts, confirmsAccusation, createGame, greeting, planTurn, recap,
   routeUtterance, slipClue, statesClue, suspectByDigit, switchTo, type CaseFile, type Game, type SuspectDef, type TurnPlan,
 } from './engine.js';
-import { EMERGENCY_CHECK, EMERGENCY_LINE, emergency, emergencyReply, outOfStory } from './emergency.js';
+import { EMERGENCY_CHECK, EMERGENCY_LINE, HUNCH_QUESTIONS_PER_CALL, emergency, emergencyReply, outOfStory } from './emergency.js';
 import { FALLBACK_LINE, type ChatMessage, type LlmAdapter } from './llm.js';
 import { filterSpeech } from './speech_filter.js';
 import { BUSY_LINE, CLOSED_LINE, HARD_STOP_MS, type Room } from './cap.js';
@@ -21,14 +21,15 @@ export interface SessionDeps {
   dev: boolean;
   log?: (msg: string, ctx?: Record<string, unknown>) => void;
   now?: () => number;
-  /** Called once the caller is verified. Anything but 'ok' refuses the call, and the caller is told why. */
-  onAccepted?: () => Room;
+  /** Called once the caller is verified. 'busy' and 'closed' are spoken to the caller; 'used' (this call already had its session) just closes. */
+  onAccepted?: (callSid: string) => Room | 'used';
+  /** Questions on a hunch allowed in this call (default HUNCH_QUESTIONS_PER_CALL; 0 = none). */
+  hunchQuestions?: number;
   logReplies?: boolean;
   /** Seconds of speech per word used to delay hang-up until the last line has played (0 = hang up at once). */
   secPerWord?: number;
 }
 
-const MAX_PROMPT_CHARS = 500;
 const MAX_TURNS = 150;
 const RATE_WINDOW_MS = 20_000;
 const RATE_MAX = 10;
@@ -99,8 +100,8 @@ export class CallSession {
   private emergencyInEnding = false;
   /** A line that must be heard, or the caller's last words, are in progress until then. */
   private holdUntil = 0;
-  /** The desk has already asked once on a mere hunch, or was told no. */
-  private hunchSpent = false;
+  /** How often the desk may still ask on a mere hunch. A clear no ends it. */
+  private hunchesLeft: number;
   private endTimer: NodeJS.Timeout | undefined;
   private callTimers: NodeJS.Timeout[] = [];
   private silenceTimer: NodeJS.Timeout | undefined;
@@ -110,6 +111,7 @@ export class CallSession {
 
   constructor(private d: SessionDeps) {
     this.game = createGame(d.kase);
+    this.hunchesLeft = d.hunchQuestions ?? HUNCH_QUESTIONS_PER_CALL;
     this.startedAt = (d.now ?? Date.now)();
   }
 
@@ -159,7 +161,7 @@ export class CallSession {
         await this.enterSuspect(s.id);
         return;
       }
-      case 'prompt': await this.onPrompt(m.voicePrompt.slice(0, MAX_PROMPT_CHARS)); return;
+      case 'prompt': await this.onPrompt(m.voicePrompt); return;
     }
   }
 
@@ -265,7 +267,8 @@ export class CallSession {
       this.d.close();
       return;
     }
-    const room = this.d.onAccepted?.() ?? 'ok';
+    const room = this.d.onAccepted?.(m.callSid) ?? 'ok';
+    if (room === 'used') { this.d.log?.('ws_setup_rejected', { call: this.callRef, reason: room }); this.d.close(); return; }
     if (room !== 'ok') {
       // The last line went to someone else after this call was answered. Say so here: how the close is reported does not matter then.
       const line = room === 'closed' ? CLOSED_LINE : BUSY_LINE;
@@ -323,7 +326,7 @@ export class CallSession {
       if (routeUtterance(g, text).kind === 'repeat') return false; // replayed, and still waiting for its answer
       const reply = emergencyReply(g, text);
       if (reply === 'real') return this.emergencyLine();
-      this.hunchSpent = true;
+      this.hunchesLeft = 0;
       if (reply === 'game') return false;
       await this.speak('narrator', LINES.notEmergency + (this.pendingAccusation ? ` ${this.confirmLine(this.pendingAccusation)}` : ''));
       return true;
@@ -331,8 +334,8 @@ export class CallSession {
     const e = emergency(text, g.kase);
     if (e === 'real') return this.emergencyLine();
     if (!e) {
-      if (this.hunchSpent || this.pendingAccusation || !outOfStory(g, text)) return false;
-      this.hunchSpent = true;
+      if (this.hunchesLeft <= 0 || this.pendingAccusation || !outOfStory(g, text)) return false;
+      this.hunchesLeft--;
     }
     this.pendingEmergency = true;
     await this.speak('narrator', EMERGENCY_CHECK);

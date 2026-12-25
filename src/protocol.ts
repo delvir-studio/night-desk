@@ -13,6 +13,8 @@ export type Outbound =
   | { type: 'end'; handoffData?: string };
 
 export const MAX_MESSAGE_BYTES = 16 * 1024;
+/** The one place a caller's words are cut to length, before any pattern reads them, whatever state the call is in. */
+export const MAX_PROMPT_CHARS = 500;
 
 const str = (v: unknown, max = 2000): string => (typeof v === 'string' ? v.slice(0, max) : '');
 
@@ -33,7 +35,7 @@ export function parseInbound(raw: string): Inbound | null {
       return { type: 'setup', callSid, from: str(m.from, 32) || undefined, sessionId: str(m.sessionId, 64) || undefined, customParameters: cp };
     }
     case 'prompt':
-      return { type: 'prompt', voicePrompt: str(m.voicePrompt, 2000), lang: str(m.lang, 16) || undefined, last: m.last !== false };
+      return { type: 'prompt', voicePrompt: str(m.voicePrompt, MAX_PROMPT_CHARS), lang: str(m.lang, 16) || undefined, last: m.last !== false };
     case 'interrupt': {
       const d = Number(m.durationUntilInterruptMs);
       return { type: 'interrupt', utteranceUntilInterrupt: str(m.utteranceUntilInterrupt, 2000), durationUntilInterruptMs: Number.isFinite(d) && d >= 0 ? d : 0 };

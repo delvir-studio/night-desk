@@ -65,10 +65,13 @@ The Launch Checklist is written for web products. It is applied here where it fi
 
 ## 5. Changes after this walk (branch review-fixes, 2026-12-25, not yet deployed)
 The table above is the 2026-12-15 record. These rows have changed since:
-- 1.5, 1.6, 3.5: setup deadline is 5 s; idle sockets are limited apart from real calls (8 per address, 64 in total, oldest dropped first); 4 verified calls at once; further callers hear the busy line.
+- 1.5, 1.6, 3.5: setup deadline is 5 s; idle sockets are limited apart from real calls (8 per address, 64 in total, oldest dropped first); 4 verified calls at once; a fifth caller hears the busy line.
 - 2.3, 2.4, 2.7, 2.8: a suspect is switched only on an outright request; an accusation is confirmed once (`tests/routing.test.ts`).
 - 2.9: empty, broken, slow and stalled replies all end in a spoken line (`tests/session_timing.test.ts`).
 - 2.10, 3.3: the daily cap counts calls in progress, holds 20:45 for each live call before admitting another, and is saved every 15 s.
 - 2.11, 2.13: the 20-minute limit and the silence hang-up run on timers, with an absolute stop at 20:45 in every state.
-- Emergency wording: measured on 413 sentences of real need and 441 of story talk (`tests/emergency_cases.ts`). On sentences written after the rules, 16% of real need got no reaction at first measurement, so detection is a help, not a guarantee; the suspects' instructions are the backstop.
-- Tests: 988 in 13 files. Checked in tests and the simulator, not yet on a phone call.
+- Emergency wording: checked against the sentence lists in `tests/emergency_cases.ts`. The measured figures will be added here once the owner has decided on the once-a-call question; detection is a help, not a guarantee, and the suspects' instructions are the backstop.
+- Questions that come from a rule ("I need help") can be asked every time; only the widest net is limited to once per call.
+- 1.3: each signed call token opens one session; a second socket with it is closed.
+- Every turn reads at most 500 characters (`tests/turn_time.test.ts`).
+- Tests: 1135 in 14 files. Checked in tests and the simulator, not yet on a phone call.
