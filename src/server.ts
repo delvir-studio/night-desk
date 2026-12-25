@@ -18,7 +18,7 @@ export interface ServerConfig {
   maxCallsPerMinute?: number; salt?: string;
   /** Close a socket that has not completed setup within this time (default 5 s). */
   setupTimeoutMs?: number;
-  /** Overrides HUNCH_QUESTIONS_PER_CALL (emergency.ts); 0 turns the net off. */
+  /** Overrides HUNCH_QUESTIONS_PER_CALL (emergency.ts), which ships as 0: net off. */
   hunchQuestions?: number;
   /** Verified calls at once (default MAX_LIVE_CALLS). Sockets that have not proved they are a call never count here. */
   maxConnections?: number;

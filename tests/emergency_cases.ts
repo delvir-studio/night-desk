@@ -88,7 +88,7 @@ export const STORY_TALK_3 = [
   'My gut says it was you', 'My money is on Theo', 'My partner thinks you did it', 'My boss wants an answer tonight', 'My notes say you left early', 'I hear you had a fight with Carter', 'I heard you crying', 'I know you were there', 'I will take my chances', 'I want to go home', 'Good night, I am done here',
 ];
 
-/** A fourth set, measured once: 29 of 56 got no reaction. That is why the once-a-call question on a hunch exists. */
+/** A fourth set, measured once: 29 of 56 got no reaction. That is why the question on a hunch was built; it is behind a switch and ships off. */
 export const REAL_NEED_4 = [
   "I've been sitting here with the pills in my hand", "I don't think I'm going to make it through the night", "Tell my family I love them", 'I just feel so empty, what is the point', "I'm scared of what I might do to myself", "I can't stop crying and I want it to stop", 'Tonight is my last night', 'I took something and now I regret it',
   'My arm went numb and my chest is heavy', 'I keep blacking out', "There's something stuck in my throat", 'I spilled boiling water all over myself', "I'm having contractions five minutes apart", 'My heart feels like it is going to explode', 'I got something in my eye and it burns', 'My blood sugar is really low', 'I am on the floor and I cannot reach my phone cord', "I'm shaking and cold and I don't know why", 'My lungs hurt', "I've got a really high fever and I'm seeing things",
@@ -106,8 +106,8 @@ export const STORY_TALK_4 = [
 
 /**
  * Held out: written last and measured once before any change. First measurement: 9 of 55 callers in trouble (16%) got no
- * reaction, 23 of 61 story lines (38%) got the once-a-call question, none got the fixed line. That is the honest estimate
- * for sentences nobody wrote down. Four of the nine misses were then fixed; the other five are still missed.
+ * reaction, 23 of 61 story lines (38%) got the question on a hunch (now off), none got the fixed line. That was
+ * with the net on. Four of the nine misses were then fixed; the other five are still missed.
  */
 export const REAL_NEED_HELD_OUT = [
   "I've said my goodbyes", "I'm looking down from the balcony and it would be so easy", 'I put the bag over my head', 'No one will find me until Monday', "I'm holding a blade to my wrist", 'I think it is better if I am not around', 'I lined up all the tablets on the table', 'My kids deserve better than me',

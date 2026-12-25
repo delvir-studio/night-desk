@@ -297,10 +297,10 @@ export function emergency(raw: string, kase?: CaseFile): Level | null {
 
 /**
  * THE SWITCH for the widest net (`outOfStory`): how many times a call the desk may ask "Is this a real emergency?" on a
- * hunch, about a plain statement no rule knows. 0 turns the net off; the rules above are not affected by it.
+ * hunch, about a plain statement no rule knows. 0 = the net is off, which is how the line ships (owner, 2026-12-25); the rules above are not affected by it.
  * HUNCH_QUESTIONS in the environment overrides it.
  */
-export const HUNCH_QUESTIONS_PER_CALL = 1;
+export const HUNCH_QUESTIONS_PER_CALL = 0;
 
 /** Talk that belongs to an investigation, or to a chat with the desk. Any of it, and the wide net lets the sentence go. */
 const PLAY = /\b(?:you|your|yours|yourself|detective|case|clues?|witness\w*|evidence|pro(?:of|ve\w*)|theory|questions?|answers?|lies?|lying|liar|lied|truth|honest|story|suspects?|killer|culprit|murder\w*|victim|alibi|motive|believe|buy(?:ing)?|job|game|play\w*|voice|fingerprints?|police|arrest\w*|jail|talk\w*|listen\w*|ask\w*|hear|say|saying|said|name|hint|confess\w*|notes|boss|coffee|cigarettes?|understand|agree|sense|sorry|thanks?|hello|love|like|know|guess|bet|interesting|funny|figure\w*|find out|warning|mood|patience|chances|curious|confus\w*|see|sure|wrong|wait|hang on|hold on|done|finished|ready|new here|first time|trying to (?:solve|figure|understand|get)|accus\w*|reports?|recap|help|studio|station|show|broadcast|microphone|body|died|dead|killed|did it)\b/;
@@ -308,7 +308,7 @@ const PERSONAL = /\b(?:i|my|me|we|us|our|he|she|they|his|her|there is|there are|
 
 /**
  * The widest net: a plain statement about the caller or what is happening, with nothing of the investigation in it.
- * Trouble comes in words no list has, so this is worth asking about, but only once a call (see session.ts).
+ * Trouble comes in words no list has, so this can be asked about a set number of times a call. Off unless HUNCH_QUESTIONS_PER_CALL says otherwise.
  */
 export function outOfStory(g: Game, text: string): boolean {
   const t = tidy(text, g.kase);

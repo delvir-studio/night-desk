@@ -11,13 +11,13 @@ const MIN = 60_000;
 beforeEach(() => { vi.useFakeTimers({ now: Date.UTC(2027, 0, 10, 12) }); });
 afterEach(() => { vi.useRealTimers(); });
 
-function call(llm: LlmAdapter = new MockAdapter(), secPerWord = 0.42) {
+function call(llm: LlmAdapter = new MockAdapter(), secPerWord = 0.42, hunchQuestions?: number) {
   const out: { m: Outbound; t: number }[] = [];
   const logs: { msg: string; [k: string]: unknown }[] = [];
   let closed = false; let shutAt = Infinity;
   const t0 = Date.now();
   const kase = loadCase('krln-dead-air.json');
-  const s = new CallSession({ send: (m) => out.push({ m, t: Date.now() - t0 }), close: () => { closed = true; shutAt = Math.min(shutAt, Date.now() - t0); }, llm, kase, voices: DEFAULT_VOICES, dev: true, secPerWord, log: (msg, ctx) => logs.push({ msg, ...ctx }) });
+  const s = new CallSession({ send: (m) => out.push({ m, t: Date.now() - t0 }), close: () => { closed = true; shutAt = Math.min(shutAt, Date.now() - t0); }, llm, kase, voices: DEFAULT_VOICES, dev: true, secPerWord, hunchQuestions, log: (msg, ctx) => logs.push({ msg, ...ctx }) });
   const send = async (o: object) => { void s.onMessage(JSON.stringify(o)); await vi.advanceTimersByTimeAsync(0); };
   const text = (from = 0) => out.slice(from).map(({ m }) => (m.type === 'text' ? m.token : '')).join('');
   return {
@@ -358,14 +358,24 @@ describe('a call refused at the last moment', () => {
   });
 });
 
-describe('asking on a hunch', () => {
+describe('with the net off, as shipped, nothing that follows a question by rule is lost', () => {
+  it('silence, "repeat that" and the ending all still lead to the fixed line', async () => {
+    const c = call(); await c.setup(); await c.key('1'); await c.say('I need help'); let m = c.out.length;
+    await c.say('Repeat that'); expect(c.text(m)).toBe(EMERGENCY_CHECK);
+    m = c.out.length; await vi.advanceTimersByTimeAsync(55_000); expect(c.text(m)).toBe(EMERGENCY_LINE);
+    const d = call(); await d.setup(); await d.say('I accuse Theo'); await d.say('yes'); await d.cut(); m = d.out.length; await d.say('Please help me'); expect(d.text(m)).toBe(EMERGENCY_LINE);
+  });
+  it('a plain statement goes to the suspect', async () => { const c = call(); await c.setup(); await c.key('1'); const m = c.out.length; await c.say('The oven blew up'); expect(c.text(m)).not.toBe(EMERGENCY_CHECK); expect(c.s.voiceKey).toBe('vivian'); });
+});
+
+describe('asking on a hunch, switched on', () => {
   it('happens once a call, never while an accusation waits, and not after a clear no', async () => {
-    const c = call(); await c.setup(); await c.key('1');
+    const c = call(undefined, undefined, 1); await c.setup(); await c.key('1');
     let m = c.out.length; await c.say('The oven blew up'); expect(c.text(m)).toBe(EMERGENCY_CHECK);
     m = c.out.length; await c.say('No, it\'s the game'); expect(c.text(m)).toBe(LINES.notEmergency);
     m = c.out.length; await c.say('I have all night'); expect(c.text(m)).not.toBe(EMERGENCY_CHECK);
     m = c.out.length; await c.say('My husband is hitting me'); expect(c.text(m)).toBe(EMERGENCY_LINE);
-    const d = call(); await d.setup(); await d.say('I accuse Theo'); m = d.out.length; await d.say('I have all night'); expect(d.text(m)).not.toBe(EMERGENCY_CHECK);
+    const d = call(undefined, undefined, 1); await d.setup(); await d.say('I accuse Theo'); m = d.out.length; await d.say('I have all night'); expect(d.text(m)).not.toBe(EMERGENCY_CHECK);
   });
   it('anything but a clear no or game talk gets the fixed line', async () => {
     for (const [t, want] of [['I don\'t know', EMERGENCY_LINE], ['What?', EMERGENCY_LINE], ['No', LINES.notEmergency]] as const) { const c = call(); await c.setup(); await c.key('1'); await c.say('I need help'); const m = c.out.length; await c.say(t); expect(c.text(m)).toBe(want); }

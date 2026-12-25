@@ -70,8 +70,8 @@ The table above is the 2026-12-15 record. These rows have changed since:
 - 2.9: empty, broken, slow and stalled replies all end in a spoken line (`tests/session_timing.test.ts`).
 - 2.10, 3.3: the daily cap counts calls in progress, holds 20:45 for each live call before admitting another, and is saved every 15 s.
 - 2.11, 2.13: the 20-minute limit and the silence hang-up run on timers, with an absolute stop at 20:45 in every state.
-- Emergency wording: checked against the sentence lists in `tests/emergency_cases.ts`. The measured figures will be added here once the owner has decided on the once-a-call question; detection is a help, not a guarantee, and the suspects' instructions are the backstop.
-- Questions that come from a rule ("I need help") can be asked every time; only the widest net is limited to once per call.
+- Emergency wording, as shipped: rules decide between a fixed line, the question "Is this a real emergency?" when a phrase could be either, and nothing. A wider net that asks about any plain statement exists behind a switch and is off (owner, 2026-12-25). Questions that come from a rule can be asked every time.
+- Emergency figures for the shipped setting, from the independent reviewer's own fresh list: real need with no reaction 15.5% (13 of 84); game talk that got the fixed line 0%; game talk that got the question 1.2%; 1 of 12 scripted judge calls heard the question. These were measured before the 911 and added-rule fixes and will be re-measured by the reviewer. Detection is a help, not a guarantee; the suspects' instruction to step out of the story for a caller in real trouble is the backstop.
 - 1.3: each signed call token opens one session; a second socket with it is closed.
 - Every turn reads at most 500 characters (`tests/turn_time.test.ts`).
-- Tests: 1135 in 14 files. Checked in tests and the simulator, not yet on a phone call.
+- Tests: 1151 in 14 files. Checked in tests and the simulator, not yet on a phone call.

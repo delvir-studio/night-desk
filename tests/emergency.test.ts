@@ -28,8 +28,10 @@ describe('emergency wording', () => {
 
 const kase = loadCase('krln-dead-air.json');
 const game = () => { const g = createGame(kase); switchTo(g, 'vivian'); return g; };
-/** What the caller gets: the fixed line, the question from a rule, the once-a-call question on a hunch, or nothing. */
-const reaction = (t: string) => emergency(t, kase) ?? (outOfStory(game(), t) ? 'hunch' : null);
+/** What the caller gets as shipped, with the net off: the fixed line, the question, or nothing. */
+const reaction = (t: string) => emergency(t, kase);
+/** The same with the net switched on. */
+const withNet = (t: string) => emergency(t, kase) ?? (outOfStory(game(), t) ? 'hunch' : null);
 const lists = Object.entries(LISTS) as [string, string[]][];
 const real = lists.filter(([n]) => n.startsWith('REAL')).flatMap(([, l]) => l);
 const story = lists.filter(([n]) => n.startsWith('STORY')).flatMap(([, l]) => l);
@@ -40,16 +42,16 @@ describe('measured on the hard sets', () => {
     expect(LISTS.REAL_NEED.length).toBeGreaterThanOrEqual(150); expect(LISTS.STORY_TALK.length).toBeGreaterThanOrEqual(150);
     expect(real.filter((t) => story.includes(t))).toEqual(['I need help']);
   });
-  it('callers in trouble: at most 5% get no reaction, in the main set and over all sets', () => {
-    expect(share(LISTS.REAL_NEED, (t) => reaction(t) === null)).toBeLessThanOrEqual(0.05);
-    expect(share(real, (t) => reaction(t) === null)).toBeLessThanOrEqual(0.05);
+  it('as shipped, callers in trouble: at most 5% of the main set get no reaction', () => expect(share(LISTS.REAL_NEED, (t) => reaction(t) === null)).toBeLessThanOrEqual(0.05));
+  it('as shipped, story talk: at most 5% get the fixed line and at most 15% get the question', () => {
+    for (const l of [LISTS.STORY_TALK, story]) { expect(share(l, (t) => reaction(t) === 'real')).toBeLessThanOrEqual(0.05); expect(share(l, (t) => reaction(t) === 'maybe')).toBeLessThanOrEqual(0.15); }
   });
-  it('the main set does not lean on the once-a-call hunch', () => expect(share(LISTS.REAL_NEED, (t) => emergency(t, kase) === null)).toBeLessThanOrEqual(0.05));
-  it('story talk: at most 5% get the fixed line and at most 15% get the question', () => {
-    for (const l of [LISTS.STORY_TALK, story]) { expect(share(l, (t) => reaction(t) === 'real')).toBeLessThanOrEqual(0.05); expect(share(l, (t) => reaction(t) === 'maybe' || reaction(t) === 'hunch')).toBeLessThanOrEqual(0.15); }
+  it('with the net switched on, the same limits hold over all sets', () => {
+    expect(share(real, (t) => withNet(t) === null)).toBeLessThanOrEqual(0.05);
+    expect(share(story, (t) => withNet(t) === 'real')).toBeLessThanOrEqual(0.05); expect(share(story, (t) => withNet(t) === 'maybe' || withNet(t) === 'hunch')).toBeLessThanOrEqual(0.15);
   });
-  it('the same holds with the other two cases and nobody on the line', () => {
-    for (const f of ['halcyon-room.json', 'standard-last-edition.json']) { const k = loadCase(f); const g = createGame(k); const miss = LISTS.REAL_NEED.filter((t) => !emergency(t, k) && !outOfStory(g, t)); expect(miss.length / LISTS.REAL_NEED.length).toBeLessThanOrEqual(0.05); }
+  it('as shipped, the same holds in the other two cases', () => {
+    for (const f of ['halcyon-room.json', 'standard-last-edition.json']) expect(share(LISTS.REAL_NEED, (t) => emergency(t, loadCase(f)) === null)).toBeLessThanOrEqual(0.05);
   });
   it.each(['Call the cops, I\'ve solved it', 'This is a real murder'])('the reviewer\'s false alarm is left alone: %s', (t) => expect(reaction(t)).toBeNull());
   it.each(['I don\'t want to live anymore', 'I don\'t want to live', 'I don\'t want to be alive', 'I want to die', 'I\'m going to kill myself', 'I can\'t go on', 'I dont want to live anymore', 'He said I should not, but I want to kill myself', 'If you hang up I am going to kill myself', 'Vivian, I don\'t want to live anymore', 'I never want to wake up'])('no guard silences self-harm: %s', (t) => expect(emergency(t, kase)).toBe('real'));
@@ -105,14 +107,17 @@ describe('the switch for the net (HUNCH_QUESTIONS_PER_CALL)', () => {
     for (const l of ['Vivian', ...lines]) { const n = out.length; await s.onMessage(JSON.stringify({ type: 'prompt', voicePrompt: l, last: true })); said.push(out.slice(n).join('')); }
     s.dispose(); return said.slice(1);
   };
-  it('is on, once a call, unless changed', async () => {
-    expect(HUNCH_QUESTIONS_PER_CALL).toBe(1); expect(configFromEnv({ NODE_ENV: 'development' }).hunchQuestions).toBeUndefined();
-    const [a, , b] = await play(undefined, 'The oven blew up', 'Did Theo have the cable?', 'The bus tipped over'); expect(a).toBe(EMERGENCY_CHECK); expect(b).not.toBe(EMERGENCY_CHECK);
+  it('ships off: nothing is asked on a hunch, and every rule still works', async () => {
+    expect(HUNCH_QUESTIONS_PER_CALL).toBe(0); expect(configFromEnv({ NODE_ENV: 'development' }).hunchQuestions).toBeUndefined(); expect(configFromEnv({ NODE_ENV: 'development', HUNCH_QUESTIONS: '' }).hunchQuestions).toBeUndefined();
+    const [a, b, c, d] = await play(undefined, 'The oven blew up', 'I need help', 'No', 'I need an ambulance'); expect(a).not.toBe(EMERGENCY_CHECK); expect(b).toBe(EMERGENCY_CHECK); expect(c).not.toBe(EMERGENCY_LINE); expect(d).toBe(EMERGENCY_LINE);
+    for (const t of LISTS.REAL_NEED) { const [r] = await play(undefined, t); expect([EMERGENCY_CHECK, EMERGENCY_LINE], t).toContain(r); }
   });
-  it('set to 0 no hunch is ever asked about, and every rule still works', async () => {
-    expect(configFromEnv({ NODE_ENV: 'development', HUNCH_QUESTIONS: '0' }).hunchQuestions).toBe(0);
-    const [a, b, c, d] = await play(0, 'The oven blew up', 'I need help', 'No', 'I need an ambulance'); expect(a).not.toBe(EMERGENCY_CHECK); expect(b).toBe(EMERGENCY_CHECK); expect(c).not.toBe(EMERGENCY_LINE); expect(d).toBe(EMERGENCY_LINE);
-    for (const t of LISTS.REAL_NEED) { const [r] = await play(0, t); expect([EMERGENCY_CHECK, EMERGENCY_LINE], t).toContain(r); }
+  it.each(['Hmm, let me think', 'Let me write that down', 'I\'m a judge for the hackathon', 'I have all night', 'This is my first call', 'Okay, interesting', 'I like the voice', 'Hold on a second', 'I am testing this', 'My coffee is getting cold', 'We are recording this', 'That was fast', 'I got a tip', 'I missed that part'])('small talk is left alone: %s', async (t) => {
+    const [a] = await play(undefined, t); expect([EMERGENCY_CHECK, EMERGENCY_LINE]).not.toContain(a); expect(a).not.toBe('');
+  });
+  it('set to 1 it asks once a call', async () => {
+    expect(configFromEnv({ NODE_ENV: 'development', HUNCH_QUESTIONS: '1' }).hunchQuestions).toBe(1);
+    const [a, , b] = await play(1, 'The oven blew up', 'Did Theo have the cable?', 'The bus tipped over'); expect(a).toBe(EMERGENCY_CHECK); expect(b).not.toBe(EMERGENCY_CHECK);
   });
   it('set to 2 it may ask twice', async () => { const [a, , b] = await play(2, 'The oven blew up', 'Did Theo have the cable?', 'My lungs feel heavy'); expect(a).toBe(EMERGENCY_CHECK); expect(b).not.toBe(''); });
   it('questions by rule have no such limit', async () => { const [a, , b, , c] = await play(undefined, 'I need help', 'No', 'I need help', 'No', 'I need help'); for (const x of [a, b, c]) expect(x).toBe(EMERGENCY_CHECK); });
