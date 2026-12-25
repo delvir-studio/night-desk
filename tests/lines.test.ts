@@ -40,6 +40,7 @@ describe('sockets that are not calls', () => {
     const call = await s.phone(1);
     expect(call.said).toBeTruthy();
     call.w.close(); await closed(call.w);
+    while (s.cap.liveCalls()) await pause(5); // the server sees the hang-up a moment after the caller
     const used = s.cap.usedMinutes();
     await Promise.all(idle.map(closed));
     await pause(50);
