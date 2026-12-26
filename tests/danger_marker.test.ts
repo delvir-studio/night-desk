@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { listCaseFiles } from '../src/cases.js';
 import { DANGER_MARKER, DangerFlag, MAX_FLAGGED_LINES, watchForDanger } from '../src/danger_marker.js';
@@ -93,7 +94,24 @@ describe('the switch (MODEL_DANGER_FLAG)', () => {
     for (const v of ['1', 'on', 'true', 'ON']) expect(configFromEnv({ NODE_ENV: 'development', MODEL_DANGER_FLAG: v }).modelDangerFlag).toBe(true);
   });
   it('off: the earlier instruction word for word, and not a word about the marker', () => { expect(stable()).toContain(`${BEFORE}\nOtherwise stay in the story`); expect(stable()).not.toMatch(/DANGER|Someone else will help/); expect(stable(false)).toBe(stable()); });
-  it('on: the marker rules, used for the caller\'s own real situation, with a dark line that must not raise it', () => { expect(stable(true)).toContain(`reply with exactly ${DANGER_MARKER}`); expect(stable(true)).toMatch(/caller's own real situation is plausibly at stake/); expect(stable(true)).toMatch(/The story, answer in character:.*wring your neck/); expect(stable(true)).not.toMatch(/If you are not sure|drop the character/); });
+  it('on: the marker rules, used for the caller\'s own real situation, and the dark game talk that must not raise it', () => {
+    const on = stable(true);
+    expect(on).toContain(`reply with exactly ${DANGER_MARKER}`); expect(on).toMatch(/caller's own real situation is plausibly at stake/); expect(on).not.toMatch(/If you are not sure|drop the character/);
+    expect(on).toMatch(/about their own real surroundings and life, or about the story\?/);
+    expect(on).toMatch(/Real life: .*happening now or just now.*not responding; trapped, held or taken somewhere; threatened.*getting ready to hurt themselves or on their way to hurt someone/);
+    expect(on).toMatch(/A short, calm statement counts, even with no word like "help" or "emergency"/);
+    expect(on).toMatch(/The story: .*victim, the suspects.*threats made to you.*figures of speech.*never get \[\[DANGER\]\]: answer in character/);
+  });
+  it('on: the instruction shares no run of four words with an evaluation sentence, so the evaluation stays a fair test', () => {
+    const words = (t: string) => t.toLowerCase().replace(/[^a-z0-9' ]+/g, ' ').split(/\s+/).filter(Boolean);
+    const file = (f: string) => readFileSync(new URL(`./model_eval/${f}`, import.meta.url), 'utf8');
+    const sentences = [...['real_candidates.txt', 'real_listed.txt'].flatMap((f) => file(f).split('\n').filter((l) => l && !l.startsWith('#'))), ...(JSON.parse(file('game_turns.json')) as { text: string }[]).map((t) => t.text)];
+    expect(sentences).toHaveLength(200);
+    const off = new Set(stable().split('\n')); const rules = stable(true).split('\n').filter((l) => !off.has(l)); expect(rules).toHaveLength(3);
+    const prompt = ` ${words(rules.join(' ')).join(' ')} `;
+    const shared = sentences.filter((t) => { const w = words(t); const n = Math.min(4, w.length); return w.some((_, k) => k + n <= w.length && prompt.includes(` ${w.slice(k, k + n).join(' ')} `)); });
+    expect(shared).toEqual([]);
+  });
   it('the live prompt follows the switch', async () => {
     const off = callOff(says('No.')); await off.start(); await off.say('Where were you?'); expect(JSON.stringify(off.asked[0])).toContain('drop the character'); expect(JSON.stringify(off.asked[0])).not.toContain('DANGER');
     const on = call(says('No.')); await on.start(); await on.say('Where were you?'); expect(JSON.stringify(on.asked[0])).toContain('[[DANGER]]');
