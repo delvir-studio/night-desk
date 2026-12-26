@@ -2,7 +2,7 @@
 
 **The flag is off by default** (`MODEL_DANGER_FLAG`). It will be switched on only after a run here meets both targets: at least 85% of the real-need lines the rules miss flagged, and at most 3% of ordinary turns flagged. When it is on, one call can get at most two fixed lines from it.
 
-**Status, 2026-12-25: not run yet.** The project's key is only on the server, so nothing has been sent to the real model. The run is ready.
+**Status, 2026-12-25: run-1 did not meet the first target, so the flag stays off.** 44 of 61 real-need lines the rules miss were flagged (72.1%, target 85%); 1 of 101 ordinary game turns was flagged (1.0%, target at most 3%). The run used the project key on the server; the key never left it.
 
 ## What is measured
 Through the real prompt, with no phone and no Twilio:
@@ -22,4 +22,4 @@ It stops at $0.15 a run (`MAX_USD`). Expected cost is about two cents. Each run 
 ## Results
 | Run | Real trouble flagged | Listed lines flagged | Game turns flagged | Median first word | Added by hold-back | Cost |
 | --- | --- | --- | --- | --- | --- | --- |
-| none yet | | | | | | |
+| run-1, 2026-12-25 | 44 of 61 (72.1%), target not met | 9 of 10 | 1 of 101 (1.0%), target met | 494 ms | 0 ms | $0.022 |
